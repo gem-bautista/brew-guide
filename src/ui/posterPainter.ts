@@ -1,4 +1,4 @@
-import { clamp, ease, FALL_SEC, type Span, type V60Flow } from '../domain/v60Flow'
+import { clamp, DRIP_SEC, ease, FALL_SEC, most, type Span, type V60Flow } from '../domain/v60Flow'
 import SCENE from './v60Scene.json'
 import ART from './posterArt.json'
 import { createIce } from './posterIce'
@@ -16,7 +16,7 @@ import { createIce } from './posterIce'
  */
 const W = 1280
 const H = 1600
-export const VIEW = { x: 560, y: 410, w: 640, h: 1080 }
+export const VIEW = { x: 560, y: 160, w: 640, h: 1330 }
 
 const INK = '#0A0E12', AMBER = '#E8902A', STAIN = '#9A4A12', GREY = '#A9BAAE', TEAL = '#5C7A7B', WHITE = '#FFFBEA', DRY = '#6B3515'
 
@@ -64,6 +64,9 @@ const FOOT = SCENE.foot * H
 /** The Server's first `FILM` of coffee spreads over the empty floor; then the level rises to `FULL`. */
 const FILM = 0.06
 const FULL = 0.78
+/** The middle of the floor, which bulges down below level 0, and how much lower the near side of the bulge is. */
+const FLOOR = 1400
+const BULGE = 45
 
 const CIRCLE = 0.2 // radius of the pour, about half the width of the coffee
 const LAP_SEC = 2.5
@@ -81,13 +84,12 @@ function hand(pours: readonly Span[], t: number) {
   }
   return { x, y }
 }
-const most = (spans: readonly Span[], f: (s: Span) => number) => spans.reduce((m, s) => Math.max(m, f(s)), 0)
 const during = (spans: readonly Span[], t: number) => most(spans, ({ on, off }) => ease((t - on) / 0.6) * (1 - ease((t - off + 0.6) / 0.6)))
 
 /** In a Swirl the V60 alone is lifted just off the Server and moved in small circles; the Server stands still. */
 function swirling(swirls: readonly Span[], t: number) {
   const s = during(swirls, t), turn = t * 7
-  return { x: s * 19 * Math.cos(turn), y: s * (7 * Math.sin(turn) - 42), lean: s * 0.035 * Math.cos(turn + 0.6), slosh: s * 0.17 * Math.cos(turn - 0.8) }
+  return { x: s * 19 * Math.cos(turn), y: s * (7 * Math.sin(turn) - 42), lean: s * 0.035 * Math.cos(turn + 0.6) }
 }
 
 /** An ellipse of the liquid at level `f`: centre and radii. */
@@ -122,8 +124,8 @@ const between = (l: readonly P[], r: readonly P[], a: (i: number) => number, b: 
   return shape([...l.map((_, i) => at(i, a(i))), ...l.map((_, i) => at(i, b(i))).reverse()])
 }
 const vectors = (v: string[][]) => v.map(([d, color]) => ({ path: new Path2D(d), color: color! }))
-const TOP = vectors(ART.top), EDGE = vectors(ART.edge), GLOW = vectors(ART.glow), SHEEN = vectors(ART.sheen), DRIP = vectors(ART.neck)
-const INSIDE = new Path2D(ART.inside), PAPER = new Path2D(ART.paper)
+const TOP = vectors(ART.top), EDGE = vectors(ART.edge), GLOW = vectors(ART.glow), SHEEN = vectors(ART.sheen), DRIP = vectors(ART.neck), STAINS = vectors(ART.stain), TIP_COFFEE = vectors(ART.tip)
+const INSIDE = new Path2D(ART.inside), PAPER = new Path2D(ART.paper), PLATE = new Path2D(ART.plate)
 const [SX, SY, SRX, SRY] = ART.still as [number, number, number, number]
 /** Pen strokes running down the wet paper: where, how long, and their slant. */
 const STROKES = Array.from({ length: 84 }, (_, i) => {
@@ -154,14 +156,15 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
   /** How freely water runs: it swells at the start of a Pour and dies away at the end. */
   const running = (t: number) => most(pours, ({ on, off }) => ease((t - on) / 0.45) * (1 - ease((t - off + 0.35) / 0.35)))
 
-  /** Coffee in the Server: a puddle that spreads over the floor, then a level that climbs the glass. */
+  /** Coffee in the Server: a puddle that spreads and deepens in the hollow of the floor, then a level that climbs the glass. */
   function server(s: number) {
     const film = clamp(s / FILM), level = FULL * clamp((s - FILM) / (1 - FILM)), e = surface('carafe', level)
     if (film <= 0) return e
-    const spread = mix(0.1, 1, Math.sqrt(film)), rx = e.rx * spread, ry = e.ry * spread
+    const spread = film ** 0.4, rx = e.rx * spread, ry = e.ry * spread
+    e.y += (FLOOR - e.y) * (1 - film)
     const body = new Path2D()
-    body.ellipse(e.x, e.y, rx, ry, 0, 0, Math.PI)
-    if (film < 1) body.ellipse(e.x, e.y + 22 * film, rx, ry, 0, Math.PI, 0, true)
+    body.ellipse(e.x, e.y, rx, ry, 0, Math.PI, 2 * Math.PI)
+    if (film < 1) body.ellipse(e.x, e.y, rx, ry + BULGE * film, 0, 0, Math.PI)
     else for (const [dx, y] of [[-280, e.y], [-280, 1500], [280, 1500], [280, e.y]] as const) body.lineTo(e.x + dx, y) // the glass cuts it to shape
     g.save()
     g.clip(INSIDE)
@@ -202,27 +205,33 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
     }
   }
 
-  /** Coffee falling into the Server: a thread while it runs fast, then single drops. Each bit falls straight down from where the V60 was when it left. */
-  function falling(t: number, pool: Ellipse, rate: number, drops: number) {
-    const thick = clamp((rate - 0.5) / 1.8), LAND = 0.24, clock = still ? 0 : t
+  /** Coffee falling into the Server: a thread while it runs fast, then single drops. Each bit falls straight down from where the V60 was when it left, and carries the flow of that moment. */
+  function falling(t: number, pool: Ellipse, drops: number) {
+    const clock = still ? 0 : t, thickAt = (when: number) => clamp((flow.at(when).flow - 0.5) / 1.8), thick = thickAt(t)
     const from = (when: number) => (still ? 0 : swirling(swirls, when).x), top = NECK + (still ? 0 : swirling(swirls, t).y)
-    if (drops >= 1) {
+    if (drops > 0) {
+      // It runs down the neck as the first drop gathers.
       g.save()
       dripper(t)
+      g.beginPath()
+      g.rect(840, 940, 170, 75 * clamp(drops))
+      g.clip()
       g.translate(925, 0)
       g.scale(mix(0.3, 1, thick), 1)
       g.translate(-925, 0)
       paintAll(DRIP)
       g.restore()
     }
-    if (thick > 0) {
-      const left: P[] = [], right: P[] = []
-      for (let y = top; y <= pool.y; y += 7) {
-        const fall = (y - top) / (pool.y - top), x = pool.x + from(t - LAND * Math.sqrt(fall)) + 1.8 * fall * wander(y * 0.021 - clock * 4, 2)
-        const half = (mix(6.4, 3.6, fall) + 1.3 * wander(y * 0.034 - clock * 9, 5)) * mix(0.45, 1, thick)
-        left.push([x - half, y])
-        right.push([x + half, y])
-      }
+    const left: P[] = [], right: P[] = []
+    for (let y = top; y <= pool.y; y += 7) {
+      const fall = (y - top) / (pool.y - top), when = t - DRIP_SEC * Math.sqrt(fall), here = still ? thick : thickAt(when)
+      if (here <= 0) continue
+      const x = pool.x + from(when) + 1.8 * fall * wander(y * 0.021 - clock * 4, 2)
+      const half = (mix(6.4, 3.6, fall) + 1.3 * wander(y * 0.034 - clock * 9, 5)) * mix(0.45, 1, here) * clamp(here * 12)
+      left.push([x - half, y])
+      right.push([x + half, y])
+    }
+    if (left.length > 1) {
       const body = shape([...left, ...right.reverse()])
       right.reverse()
       paint(body, '#3B170B')
@@ -230,19 +239,20 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
       g.strokeStyle = INK
       g.lineWidth = 2
       g.stroke(body)
-      if (!still) for (let i = 0; i < 3; i++) {
-        const age = (t / 1.1 + i / 3) % 1
-        ripple(pool, age, clamp(thick * 3), from(t - LAND - age * 1.1))
-      }
     }
-    const solo = clamp(1 - thick * 5), n = Math.floor(drops)
-    for (let i = 0; !still && solo > 0 && i < 10 && n - i > 0; i++) {
-      const left = flow.dropTime(n - i), age = t - left, x = pool.x + from(left)
-      if (age >= LAND) {
-        if (age < LAND + 1) ripple(pool, age - LAND, solo, from(left))
+    if (still) return
+    for (let i = 0; i < 3; i++) {
+      const age = (t / 1.1 + i / 3) % 1, when = t - DRIP_SEC - age * 1.1
+      ripple(pool, age, clamp(thickAt(when) * 3), from(when))
+    }
+    for (let i = 0, n = Math.floor(drops); i < 10 && n - i > 0; i++) {
+      const left = flow.dropTime(n - i), age = t - left, x = pool.x + from(left), solo = clamp(1 - thickAt(left) * 5)
+      if (solo <= 0) continue
+      if (age >= DRIP_SEC) {
+        if (age < DRIP_SEC + 1) ripple(pool, age - DRIP_SEC, solo, from(left))
         continue
       }
-      const q = Math.max(0, age / LAND), y = mix(FOOT, pool.y, q * q), r = 6 * solo
+      const q = Math.max(0, age / DRIP_SEC), y = mix(FOOT, pool.y, q * q), r = 6 * solo
       const drop = new Path2D()
       drop.moveTo(x, y - r * (1.6 + 1.4 * q))
       drop.bezierCurveTo(x + r * 0.5, y - r, x + r, y - r * 0.4, x + r, y)
@@ -266,9 +276,9 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
     return { line, area: shape([...line, [1130, 980], [730, 980]]) }
   }
 
-  /** Coffee in the cone, and the stain it leaves on the paper above. */
-  function cone(t: number, level: number, top: number, tilt: number) {
-    const wet = ease((t - start - FALL_SEC) / 1.4), now = surface('cone', level), high = surface('cone', top)
+  /** Coffee in the cone, and the stain it leaves on the paper above. `whirl`, from 0 to 1, is how hard it goes round: it stands highest against the paper on the side the V60 is swinging to. */
+  function cone(t: number, level: number, top: number, whirl: number, drops: number) {
+    const wet = ease((t - start - FALL_SEC) / 1.4), turn = t * 7 - 0.8, now = surface('cone', level), high = surface('cone', top)
     const stir = still ? 0 : Math.max(running(t - FALL_SEC), during(stirs, t))
     g.save()
     g.clip(PAPER)
@@ -292,14 +302,32 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
       g.lineWidth = 2
       g.stroke(shape([...stain.line, ...[...stain.line].reverse()]))
     }
-    const chop = (x: number) => 1.8 * wander(x * 0.05, 8) + tilt * (x - now.x) + stir * (2.4 * Math.sin(x * 0.06 - t * 9) + 1.6 * Math.sin(x * 0.11 + t * 13))
+    const chop = (x: number) => 1.8 * wander(x * 0.05, 8) - whirl * 19 * Math.cos(Math.acos(Math.min(1, Math.max(-1, (x - now.x) / now.rx))) - turn) + stir * (2.4 * Math.sin(x * 0.06 - t * 9) + 1.6 * Math.sin(x * 0.11 + t * 13))
     const pool = below(now, chop).area
     paint(pool, coffee)
     g.clip(pool)
     paintAll(SHEEN)
     paint(pool, grain)
+    // Streaks carried round with the coffee, in view while they pass the near side.
+    for (let i = 0; whirl > 0 && i < 7; i++) {
+      const a0 = (((turn * 0.8 + i * 2.4) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), down = 12 + 11 * i, streak: P[] = []
+      for (let a = a0; a > a0 - 0.9; a -= 0.06) {
+        const x = now.x + (now.rx - down * 0.5) * Math.cos(a)
+        if (Math.sin(a) > 0) streak.push([x, now.y + now.ry * Math.sin(a) + chop(x) + down])
+      }
+      if (streak.length < 2) continue
+      g.strokeStyle = ink(i % 2 ? '#B5661F' : '#8A4216')
+      g.lineCap = 'round'
+      g.lineWidth = 3.2 * whirl
+      g.beginPath()
+      streak.forEach(([x, y], j) => (j ? g.lineTo(x, y) : g.moveTo(x, y)))
+      g.stroke()
+    }
     if (wet < 1) paint(below(now, (x) => chop(x) + wet * 130).area, DRY)
     g.restore()
+    g.globalAlpha = clamp(drops)
+    paintAll(TIP_COFFEE)
+    g.globalAlpha = 1
   }
 
   /**
@@ -389,15 +417,19 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
     g.save()
     dripper(t)
     put('plate')
+    // Coffee showing in the glass of the plate, once it runs.
+    g.clip(PLATE, 'evenodd')
+    g.globalAlpha = ease(s.drops / 6)
+    STAINS.forEach(({ path, color }) => paint(path, color))
     g.restore()
-    falling(t, pool, s.flow, s.drops)
+    falling(t, pool, s.drops)
     dripper(t)
     put('mid')
     const stir = during(stirs, t)
     if (stir > 0) spoon(t, stir)
     if (running(t) > 0 || running(t - FALL_SEC) > 0) water(t, gate)
     put('paper')
-    cone(t, s.cone, s.top, still ? 0 : swirling(swirls, t).slosh)
+    cone(t, s.cone + s.climb, s.top, still ? 0 : ease(s.climb / 0.15), s.drops)
     put('front')
   }
 

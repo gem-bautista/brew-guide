@@ -257,7 +257,7 @@ export function BrewScene({ brewer, iced = false, scene, className = '' }: { bre
         </linearGradient>
       </defs>
       <Server fill={scene.inServer} clip={ids.server} from={324} iced={iced}
-        drips={scene.draining && !press} stream={scene.pressing} />
+        drips={scene.draining && !press && !scene.swirling} stream={scene.pressing} />
       {press ? <AeroPress scene={scene} ids={ids} /> : <DripBrewer shape={shape} scene={scene} ids={ids} />}
       {scene.inBrewer > 0.02 && !scene.pressing && <Steam y={brewerTop - 6} />}
       <Kettle pouring={scene.pouring} surface={surface} />

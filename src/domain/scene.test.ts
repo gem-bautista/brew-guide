@@ -56,13 +56,17 @@ describe('sceneAt', () => {
   })
   it('empties the Brewer into the Server through the Drawdown', () => {
     const start = 90 + POUR_SEC
-    const half = sceneAt(v60, (start + 210) / 2)
+    const half = sceneAt(v60, (start + ACTION_SEC + 210) / 2) // it does not drain in the Swirl
     expect(half.draining).toBe(true)
     expect(half.inBrewer).toBeCloseTo(0.5)
     expect(half.inServer).toBeCloseTo(0.5)
     const end = sceneAt(v60, 210)
     expect(end.inBrewer).toBe(0)
     expect(end.inServer).toBe(1)
+  })
+  it('holds the coffee back during a Swirl', () => {
+    expect(sceneAt(v60, 105 + ACTION_SEC - 1).inServer).toBeCloseTo(sceneAt(v60, 105).inServer)
+    expect(sceneAt(v60, 105 + ACTION_SEC + 5).inServer).toBeGreaterThan(sceneAt(v60, 105).inServer)
   })
   it('shows the kettle only while a Pour lands', () => {
     expect(sceneAt(v60, 2).pouring).toBe(true)

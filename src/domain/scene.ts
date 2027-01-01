@@ -25,6 +25,15 @@ export function drawdownStart({ steps, totalSec }: Brew, pourSec = POUR_SEC): nu
   return Math.min(totalSec, pour.startSec + Math.min(pourSec, length))
 }
 
+/** Seconds the Brewer has drained for between `start` and `end`: a Swirl holds the coffee back. Never 0, so it can divide. */
+function drainTime({ steps, totalSec }: Brew, start: number, end: number): number {
+  const held = steps.reduce((sum, s, i) => {
+    const off = Math.min(s.startSec + ACTION_SEC, steps[i + 1]?.startSec ?? totalSec)
+    return s.kind === 'swirl' ? sum + Math.max(0, Math.min(off, end) - Math.max(s.startSec, start)) : sum
+  }, 0)
+  return Math.max(1e-6, end - start - held)
+}
+
 /** What the illustrated scene shows at one moment of a brew. Fractions are of the recipe's total water. */
 export interface SceneState {
   /** Water in the Brewer, 0 to 1. */
@@ -46,7 +55,7 @@ export interface SceneState {
 /**
  * The scene at `elapsed` seconds. Up to the Drawdown the Brewer holds what has
  * been poured, following the scale. Through the Drawdown it empties steadily
- * into the Server, reaching empty when the brew ends. That drain is drawn for
+ * into the Server, except during a Swirl, reaching empty when the brew ends. That drain is drawn for
  * looks only: the real speed depends on the grind and is never measured.
  *
  * Pass `pourSec` 0 for reduced motion, so levels jump instead of easing.
@@ -55,7 +64,8 @@ export function sceneAt(recipe: Brew, elapsed: number, pourSec = POUR_SEC): Scen
   const poured = fillFraction(recipe, elapsed, pourSec)
   const start = drawdownStart(recipe)
   const draining = elapsed >= start && elapsed < recipe.totalSec
-  const left = elapsed >= recipe.totalSec ? 0 : draining ? 1 - (elapsed - start) / (recipe.totalSec - start) : 1
+  const drained = drainTime(recipe, start, elapsed) / drainTime(recipe, start, recipe.totalSec)
+  const left = elapsed >= recipe.totalSec ? 0 : draining ? 1 - drained : 1
   const inBrewer = poured * left
 
   const { stepIndex, finished } = positionAt(recipe.steps, recipe.totalSec, elapsed)

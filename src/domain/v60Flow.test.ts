@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILT_IN_RECIPES } from '../data/builtInRecipes'
-import { v60Flow } from './v60Flow'
+import { DRIP_SEC, v60Flow } from './v60Flow'
 
 const recipes = BUILT_IN_RECIPES.filter((r) => r.brewer === 'V60')
 
@@ -23,9 +23,24 @@ describe.each(recipes.map((r) => [r.name, r] as const))('v60Flow: %s', (_, recip
   it('swirls for 5 seconds at most', () => {
     for (const { on, off } of flow.swirls) expect(off - on).toBeLessThanOrEqual(5)
   })
+  it('has no coffee in the Server until the first drop lands there', () => {
+    const lands = flow.dropTime(1) + DRIP_SEC
+    expect(flow.at(lands - 0.05).server).toBe(0)
+    expect(flow.at(lands + 0.05).server).toBeGreaterThan(0)
+  })
+  it('holds the coffee up the paper in a Swirl: nothing drips until the V60 is set down', () => {
+    for (const { on, off } of flow.swirls) {
+      const held = flow.at(on + 1), end = flow.at(off)
+      expect(end.flow).toBe(0)
+      expect(end.drops).toBe(held.drops)
+      expect(end.server).toBe(held.server)
+      expect(flow.at((on + off) / 2).climb).toBeGreaterThan(0)
+      expect(end.top).toBeGreaterThan(held.cone)
+    }
+  })
   it('drips from the bloom on, and is still draining after the last Pour', () => {
-    expect(flow.at(flow.pours[0]!.off + 2).server).toBeGreaterThan(0)
-    expect(flow.at(flow.pours.at(-1)!.off + 2).flow).toBeGreaterThan(0)
+    expect(flow.at(20).server).toBeGreaterThan(0)
+    expect(flow.at(flow.pours.at(-1)!.off + 6).flow).toBeGreaterThan(0)
   })
 })
 
