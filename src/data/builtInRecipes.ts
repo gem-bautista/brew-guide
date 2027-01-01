@@ -11,6 +11,7 @@ const act = (id: string, kind: 'swirl' | 'stir' | 'wait' | 'press' | 'drawdown',
 
 const PHILO = 'https://en.philocoffea.com/blogs/blog/coffee-brewing-method'
 const KASUYA_ICED = 'https://www.youtube.com/watch?v=TfSBzFeoL4s'
+const KASUYA_10 = 'https://www.youtube.com/watch?v=k0nsShguOsU'
 const HARIO_JH = 'https://www.hario-europe.com/blogs/hario-community/v60-ambassadors-james-hoffmann'
 const HEDRICK_AP = 'https://www.youtube.com/watch?v=jz9fH5ODVFU'
 const WAC = 'https://worldaeropresschampionship.com/pages/recipes'
@@ -63,6 +64,31 @@ export const BUILT_IN_RECIPES: Recipe[] = [
       pour('p3', 70, 30, 'The fine grind drains slowly. Keep to the times anyway.'),
       pour('p4', 100, 30, ''),
       pour('p5', 130, 30, 'The last pour. Once it has drained, lift off the dripper and swirl the server to melt the ice. It needn’t all melt.'),
+    ],
+  }),
+  build({
+    id: 'kasuya-10-pour',
+    photoAlt: 'Tetsu Kasuya holding up a glass server of coffee beside a V60 NEO',
+    name: '10-Pour Neo Brew',
+    author: 'Tetsu Kasuya',
+    brewer: 'V60',
+    verification: 'verified',
+    source: { label: 'Tetsu Kasuya, “The Neo Brew” 10-pour recipe (YouTube, 2026, in Japanese)', url: KASUYA_10 },
+    doseG: 20, tempC: 96, totalSec: 210,
+    grind: { scale: 'coarse', zp6Clicks: 6.7, zp6Estimated: true, authorText: 'Extra coarse, 40 to 45 clicks on a Comandante C40. 40 is the safer start; 45 can taste thin.' },
+    timingNote: 'Kasuya gives 95 to 96 °C. Keep it that hot, since the grind is so coarse.',
+    notes: 'Made for light roasts: very sweet and thick, with softer acidity. Kasuya recommends the V60 NEO, which spreads small pours evenly, but a regular V60 works too. Stay at 20 g if you can; smaller pours are harder to control.',
+    steps: [
+      pour('p1', 0, 30, '', 'bloom'),
+      pour('p2', 30, 30, 'Don’t let water pool in the dripper. Let each pour run straight through.'),
+      pour('p3', 45, 30, ''),
+      pour('p4', 60, 30, ''),
+      pour('p5', 75, 30, ''),
+      pour('p6', 90, 30, ''),
+      pour('p7', 105, 30, ''),
+      pour('p8', 120, 30, 'It starts to drain a little slower around here.'),
+      pour('p9', 135, 30, ''),
+      pour('p10', 150, 30, 'The last pour. Then let it drain.'),
     ],
   }),
   build({

@@ -10,7 +10,7 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 
 /** Where each author's photo comes from. Keep this in step with public/photos/recipes. */
 const PHOTO_SOURCES: Record<string, string> = {
-  'Tetsu Kasuya': 'still from HARIO’s “4:6 method” video',
+  'Tetsu Kasuya': 'stills from HARIO’s “4:6 method” video and his own YouTube videos',
   'James Hoffmann': 'stills from his YouTube videos',
   'Lance Hedrick': 'stills from his YouTube videos',
   'Nemo Pop': 'World AeroPress Championship 2025',

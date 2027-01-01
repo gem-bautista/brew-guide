@@ -10,7 +10,7 @@ Tooling caveat: WebFetch cannot read YouTube directly. YouTube pages were read t
 |---|---|---|---|
 | 1a | Kasuya 4:6, current Philocoffea page (2022) | Yes, mostly (temp/grind/timing/60% rule verified; 40/80 and 80/40 gram splits UNVERIFIED) | 5.2 (range 4.8-5.6) |
 | 1b | Kasuya 4:6, Hario Europe Q&A version (92 C, 50/70/60/60/60) | Yes as his text, but older/third-party hosted | 5.2 |
-| 1c | Kasuya "10 pour" (2026) | NO, only fan-channel/blog sources | not given |
+| 1e | Kasuya 10-pour "Neo Brew" (2026) | Yes (his own channel: recipe card, description and demo) | 6.7 (6.2-7.4) |
 | 2a | Hoffmann Ultimate V60 (2019), 30 g / 500 g | Partial: numbers from Hario pages attributing text to him; his own YouTube description has no numbers | 4.3 (4.0-4.6) |
 | 2b | Hoffmann "A Better 1 Cup V60" (15 g / 250 g) | Partial: YouTube description via proxy, fragmentary | 4.3 (4.0-4.6) |
 | 2c | Hoffmann Ultimate AeroPress (11 g / 200 g) | Partial: YouTube description via proxy; press time UNVERIFIED | 4.2 (3.8-4.8) |
@@ -60,7 +60,7 @@ Stronger/lighter 60% variants: lighter = one 180 g pour; stronger = two 90 g pou
 20 g coarse, 300 mL at 92 C, 3:30. Pours: 0:00 50 mL, 0:45 70 mL, 1:30 60 mL, 2:10 60 mL, 2:40 60 mL, remove at 3:30. Quote: first pour "defines the coffee's acidity and sweetness (more water = more acidity, less water = more sweetness)." This is an older, differently timed version and gives 50/70 for the first 40%. Page hosted by Hario, not Kasuya. Confidence: medium.
 
 ### 1c. "Later/updated" version
-Philocoffea pages fetched (4:6 page, V60 beginner guide, book page) mention no updated 4:6. A 2026 "10 pour" Kasuya recipe is being circulated (20 g, 300 g, 95-96 C, 30 g x 10, super-coarse). Every source found is a fan channel (The Quiet Cup, Chemicoffea) or blog. Hedrick's channel describes it as "Tetsu Kasuya's 10 pour recipe" but gives no numbers. Not verified from Kasuya himself; do not ship.
+Philocoffea pages fetched (4:6 page, V60 beginner guide, book page) mention no updated 4:6. His 2026 10-pour recipe is a separate method; see 1e. (On 2026-10-05 only fan-channel sources had been found for it.)
 
 ### 1d. Flash-chilled iced coffee with the 4:6 (his YouTube channel, in Japanese)
 
@@ -84,6 +84,27 @@ Source: Tetsu Kasuya's own channel, "【レシピ】世界チャンピオンが�
 | 2:10 | pour | 30 | 150 | drains by about 3:00 |
 
 Verified: yes, from the author's own channel. Caveat: the captions are auto-generated, so the numbers were read through them and checked against the frames where possible. ZP6 ESTIMATE: 4.2 (3.9-4.5), in the lower half of the 1Zpresso pour-over band, because he calls it fine and noticeably finer than the hot 4:6 (5.2). Confidence: low. Dial in by the 3:00 drain.
+
+### 1e. 10-pour "Neo Brew" (his YouTube channel, in Japanese)
+
+Source: Tetsu Kasuya's own channel, "世界制覇から10年かけて辿り着いた最新式のドリップレシピ完成しました！！", uploaded 2026-05-29 (https://www.youtube.com/watch?v=k0nsShguOsU, parameters from 3:25, demo from 12:32, recipe card at about 16:52). Read on 2026-12-23 from the description, the uploaded subtitles and the frames. The recipe card, the on-screen timer and pour captions, and what he says all agree.
+
+- Coffee 20 g, water 300 g (1:15), ten pours of 30 g. He recommends staying at 20 g: 15 g works, but the pours get awkward (22.5 g) and hard to control.
+- Water 95 to 96 °C; he brews at 96 °C. Probably not ideal for dark roasts.
+- Grind: Comandante C40, 40 to 45 clicks, "extra coarse" (極粗挽き). After brewing at 45 he says it may have been a little too coarse and that 40 is hard to get wrong.
+- Brewer: HARIO V60 NEO recommended, because its ribs spread small pours evenly. A regular V60 works, and is what he usually uses.
+- Technique: don't let water sit in the dripper; let it run straight through. It starts draining slower from about 2:00.
+- The description says only "every 15 seconds". The 30 s bloom comes from the card and the demo. Blogs that put the second pour at 0:15 are wrong.
+
+| Start | Type | Water (g) | Scale target |
+|---|---|---|---|
+| 0:00 | bloom | 30 | 30 |
+| 0:30 | pour | 30 | 60 |
+| 0:45 to 2:15, every 15 s | pour | 30 each | 90 to 270 |
+| 2:30 | pour | 30 | 300 |
+| about 3:30 | drawdown ends | 0 | 300 |
+
+ZP6 ESTIMATE: 6.7 (6.2-7.4), for 40 clicks. Reasoning: the Nemo Pop entry puts 31 Comandante clicks at 5.5. Nine more clicks at about 30 microns each (retailer figure, not confirmed by Comandante) is 270 microns, or about 1.2 ZP6 numbers. Counting from the 1-2-1 V60 entry (24 clicks at 4.5) gives the same answer. It lies past 1Zpresso's French press band, which fits a grind he says probably nobody has used before. Confidence: low. Dial in by the 3:30 drain and taste.
 
 ZP6 ESTIMATE for 4:6: 5.2 (range 4.8-5.6). Reasoning: "medium-coarse to coarse" is at the top of 1Zpresso's pour-over band (4.0-5.0) and just into French press (5.0-6.0). Confidence: low-medium.
 Confidence in recipe: high for 1a (single author page with byline and date).
@@ -160,7 +181,7 @@ Other WAC pages: the 2024 winner is listed as George Stanica on the official pag
 
 ## Could not verify
 
-- Kasuya: exact 40/80 and 80/40 gram splits and 90 g / 180 g 60% amounts (page states effects, not amounts); any micron or click figure; Kasuya's own 2026 "10 pour" recipe (only fan channels and blogs); any published update to 4:6 on Philocoffea. Philocoffea's 1:15 / 20 g example is stated; the 3:30 schedule gap at 2:15 to 2:45 is as published.
+- Kasuya: exact 40/80 and 80/40 gram splits and 90 g / 180 g 60% amounts (page states effects, not amounts); any micron or click figure for the 4:6; any published update to 4:6 on Philocoffea. Philocoffea's 1:15 / 20 g example is stated; the 3:30 schedule gap at 2:15 to 2:45 is as published.
 - Hoffmann: spoken technique details from transcripts of all three videos; V60 numbers rest on Hario-hosted text, not his own page; grind in clicks or microns (none stated); press duration for AeroPress; 1-cup V60 water temperature and exact pour amounts (partial proxy read); an updated "1-cup" description in his own words.
 - Hedrick: any V60 numbers on his own page or channel description; which V60 video is his current standard; Kalita Wave recipe; AeroPress step beyond the description (grinder, press start time). lancehedrick.com did not resolve, lancehedrick.coffee has no recipes.
 - 1Zpresso: no first-party AeroPress band, no V60-only band, no micron-to-particle-size table; ZP6 chart shows only Pour Over/Siphon (4.0-5.0) and French Press (5.0-6.0). The chart text was read from the published image.
@@ -172,6 +193,7 @@ Other WAC pages: the 2024 winner is listed as George Stanica on the official pag
 - https://en.philocoffea.com/blogs/blog/coffee-brewing-method (Kasuya 4:6, byline and date, temps, grind, 60% rule, timings)
 - https://en.philocoffea.com/blogs/blog/hario-v60-beginner-brewing-guide (Kasuya V60 guide, same schedule, "coarse")
 - https://en.philocoffea.com/products/signed-book-by-tetsu-kasuya-anyone-can-make-great-coffee-the-worlds-best-4-6-method-for-getting-addicted-to-good-coffee (book page, no numbers)
+- https://www.youtube.com/watch?v=k0nsShguOsU (Kasuya 10-pour Neo Brew: description, subtitles and frames)
 - https://www.hario-europe.com/blogs/hario-community/v60-ambassadors-tetsu-kasuya (Kasuya 92 C, 50/70/60/60/60)
 - https://www.hario-europe.com/blogs/hario-community/v60-ambassadors-james-hoffmann (Hoffmann V60 steps, 30 g/500 mL/97 C)
 - https://www.hario-usa.com/blogs/recipes-and-more-from-friends/james-hoffmann-uitimate-v60-technique (Hoffmann V60 timings, "medium fine")
