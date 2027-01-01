@@ -265,8 +265,7 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
   const target = cumulative[index] ?? 0
   const tagline = counting ? (recipe.iceG !== undefined ? 'Ice in the server?' : 'Get ready') : paused ? 'Paused' : `Step ${index + 1} of ${recipe.steps.length}`
 
-  // shortcut: an Iced V60 keeps the drawn scene, until the poster has ice.
-  const poster = recipe.brewer === 'V60' && recipe.iceG === undefined
+  const poster = recipe.brewer === 'V60'
   const live = { recipe, t: counting ? -countIn : elapsed, running: !paused, still: reducedMotion }
   const drawn = (
     <>

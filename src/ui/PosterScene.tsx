@@ -48,7 +48,7 @@ export function PosterScene({ recipe, t, running, still, theme, fallback }: {
 
   useEffect(() => {
     if (!canvas.current || !box.current || !pics || pics === 'failed') return
-    const el = box.current, painter = createPainter(canvas.current, pics, flow, still, theme)
+    const el = box.current, painter = createPainter(canvas.current, pics, flow, still, theme, recipe.iceG)
     let away = 0, last: number | undefined
     // How far the kettle goes to be off the left edge of the screen, whatever the screen.
     const measure = () => {
@@ -75,7 +75,7 @@ export function PosterScene({ recipe, t, running, still, theme, fallback }: {
     size.observe(el)
     size.observe(document.documentElement)
     return () => size.disconnect()
-  }, [pics, flow, still, theme])
+  }, [pics, flow, still, theme, recipe.iceG])
 
   // Small differences are only late updates; following them would make the motion shake.
   useEffect(() => {

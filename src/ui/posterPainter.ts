@@ -1,6 +1,7 @@
 import { clamp, ease, FALL_SEC, type Span, type V60Flow } from '../domain/v60Flow'
 import SCENE from './v60Scene.json'
 import ART from './posterArt.json'
+import { createIce } from './posterIce'
 
 /*
  * Draws the V60 brewing scene as a retro poster. What stands still is pressed
@@ -133,9 +134,9 @@ const STROKES = Array.from({ length: 84 }, (_, i) => {
 export interface Pose { x: number; y: number; deg: number; scale: number }
 
 /**
- * `still` is for reduced motion: levels follow the clock, and nothing else moves.
+ * `still` is for reduced motion: levels follow the clock, and nothing else moves. `iceG` puts ice in the Server.
  */
-export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Flow, still: boolean, theme: Theme) {
+export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Flow, still: boolean, theme: Theme, iceG = 0) {
   canvas.width = VIEW.w
   canvas.height = VIEW.h
   const g = canvas.getContext('2d')!
@@ -143,6 +144,7 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
   const { pours, swirls, stirs } = flow
   const start = pours[0]?.on ?? Infinity
   const dark = theme === 'dark', coffee = dark ? '#B4490F' : INK
+  const ice = iceG > 0 ? createIce(g, iceG, surface('carafe', 0), dark) : null
   const ink = (color: string) => (dark && DARK[color]) || color
 
   const put = (name: 'back' | 'glass' | 'plate' | 'mid' | 'paper' | 'front') => g.drawImage(pics[name], ART.box[name][0]!, ART.box[name][1]!)
@@ -188,7 +190,7 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
 
   /** A ring spreading over the coffee: two open pen strokes that thin out. */
   function ripple(e: Ellipse, age: number, strength: number, dx: number) {
-    const r = 9 + age * 100, k = e.ry / e.rx
+    const r = 9 + age * (ice ? 42 : 100), k = e.ry / e.rx
     if (strength <= 0 || r + Math.abs(dx) > e.rx * 0.9) return
     g.strokeStyle = ink(age < 0.3 ? AMBER : age < 0.65 ? '#B5661F' : '#8A4216')
     g.lineCap = 'round'
@@ -377,6 +379,12 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
     g.clearRect(VIEW.x, VIEW.y, VIEW.w, VIEW.h)
     put('back')
     const pool = server(s.server)
+    if (ice) {
+      g.save()
+      g.clip(INSIDE)
+      ice(pool.y, s.server, still ? 0 : t)
+      g.restore()
+    }
     put('glass')
     g.save()
     dripper(t)
