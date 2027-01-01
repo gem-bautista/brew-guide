@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Recipe } from '../domain/schema'
 import { clamp, ease, v60Flow } from '../domain/v60Flow'
-import { createPainter, KETTLE, loadPics, VIEW, type Pics, type Pose } from './posterPainter'
+import { createPainter, KETTLE, loadPics, picUrl, VIEW, type Pics, type Pose, type Theme } from './posterPainter'
 
 /** A jump in the clock this long, such as Next step, fades instead of snapping. */
 const JUMP_SEC = 0.5
@@ -17,16 +17,15 @@ const place = (b: { x: number; y: number; w: number; h: number }) => ({ left: pc
  * the screen (see `.poster-screen` in index.css). `t` is the brew clock in seconds, below 0 during the
  * Count-in, when the kettle arrives. The clock only updates five times a
  * second, so between updates this runs on by itself. Decorative only. Shows
- * `fallback` if the pictures cannot be loaded.
- *
- * shortcut: light theme only, and the clock here is V60Scene's. Once the poster
- * has a dark version, V60Scene, v60Painter and public/brew-scene can go.
+ * `fallback` if the pictures cannot be loaded. Give it a `key` of the theme: the
+ * pictures and the painter's inks have to change together.
  */
-export function PosterScene({ recipe, t, running, still, fallback }: {
+export function PosterScene({ recipe, t, running, still, theme, fallback }: {
   recipe: Recipe
   t: number
   running: boolean
   still: boolean
+  theme: Theme
   fallback: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -43,13 +42,13 @@ export function PosterScene({ recipe, t, running, still, fallback }: {
 
   useEffect(() => {
     let current = true
-    loadPics().then((p) => current && setPics(p), () => current && setPics('failed'))
+    loadPics(theme).then((p) => current && setPics(p), () => current && setPics('failed'))
     return () => { current = false }
-  }, [])
+  }, [theme])
 
   useEffect(() => {
     if (!canvas.current || !box.current || !pics || pics === 'failed') return
-    const el = box.current, painter = createPainter(canvas.current, pics, flow, still)
+    const el = box.current, painter = createPainter(canvas.current, pics, flow, still, theme)
     let away = 0, last: number | undefined
     // How far the kettle goes to be off the left edge of the screen, whatever the screen.
     const measure = () => {
@@ -57,13 +56,14 @@ export function PosterScene({ recipe, t, running, still, fallback }: {
       away = KETTLE.x + KETTLE.w + 60 + (r.left * 1600) / r.height
     }
     const frame = (now: number) => {
+      if (!kettle.current) return // a last frame can come after the scene has left the page
       last = now
       const to = painter.kettle(now, away), s = swing.current
       const k = s ? ease((performance.now() / 1000 - s.at) / SWING_SEC) : 1
       if (k === 1) swing.current = null
       const at = (key: keyof Pose) => (s ? s.from[key] + (to[key] - s.from[key]) * k : to[key])
       const p = pose.current = { x: at('x'), y: at('y'), deg: at('deg'), scale: at('scale') }
-      kettle.current!.style.transform = `translate(${pct(p.x, KETTLE.w)},${pct(p.y, KETTLE.h)}) rotate(${p.deg}deg) scale(${p.scale})`
+      kettle.current.style.transform = `translate(${pct(p.x, KETTLE.w)},${pct(p.y, KETTLE.h)}) rotate(${p.deg}deg) scale(${p.scale})`
       painter.draw(now, clamp((k - 0.8) / 0.2))
     }
     measure()
@@ -75,7 +75,7 @@ export function PosterScene({ recipe, t, running, still, fallback }: {
     size.observe(el)
     size.observe(document.documentElement)
     return () => size.disconnect()
-  }, [pics, flow, still])
+  }, [pics, flow, still, theme])
 
   // Small differences are only late updates; following them would make the motion shake.
   useEffect(() => {
@@ -112,7 +112,7 @@ export function PosterScene({ recipe, t, running, still, fallback }: {
       <div className="poster-shadow" />
       <canvas ref={canvas} style={place(VIEW)} />
       <canvas ref={ghost} style={{ ...place(VIEW), opacity: 0 }} />
-      <img ref={kettle} src={`${import.meta.env.BASE_URL}poster/kettle.webp`} alt="" style={{ ...place(KETTLE), transformOrigin: `${pct(KETTLE.tip.x, KETTLE.w)} ${pct(KETTLE.tip.y, KETTLE.h)}` }} />
+      <img ref={kettle} src={picUrl('kettle', theme)} alt="" style={{ ...place(KETTLE), transformOrigin: `${pct(KETTLE.tip.x, KETTLE.w)} ${pct(KETTLE.tip.y, KETTLE.h)}` }} />
     </div>
   )
 }

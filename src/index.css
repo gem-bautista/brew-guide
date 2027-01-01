@@ -38,7 +38,6 @@
   --scene-ice: rgb(206 228 238 / 0.78);
   --scene-steam: rgb(17 17 17 / 0.16);
   --scene-shadow: rgb(150 60 10 / 0.16);
-  --v60-shadow: rgb(0 0 0 / 0.34);
   --scene-cap: #1c1c1c;
 }
 
@@ -66,7 +65,6 @@
     --scene-ice: rgb(196 224 238 / 0.32);
     --scene-steam: rgb(255 255 255 / 0.22);
     --scene-shadow: rgb(242 107 31 / 0.14);
-    --v60-shadow: rgb(0 0 0 / 0.5);
     --scene-cap: #050505;
   }
 }
@@ -94,7 +92,6 @@
   --scene-ice: rgb(196 224 238 / 0.32);
   --scene-steam: rgb(255 255 255 / 0.22);
   --scene-shadow: rgb(242 107 31 / 0.14);
-  --v60-shadow: rgb(0 0 0 / 0.5);
   --scene-cap: #050505;
 }
 
@@ -252,4 +249,14 @@ html:has(.poster-screen), html:has(.poster-screen) body { overflow: clip; scroll
   .poster-screen .steps { position: relative; z-index: 1; }
   .poster-screen .controls { margin-top: calc(54px + 11.16svh); }
   .poster-screen .controls > :first-child { background: #fff; }
+}
+/* The dark theme: the lights are out, so wall and table go dark and only the coffee is lit. It casts a glow where it had a shadow. */
+:root:has(.poster-dark) { --bg: #0e0c0b; --surface: #1d1815; --line: #2e2622; }
+.poster-dark .poster-table { background: url(/poster/tooth.webp) 50% 0 / 250px #1e110b; }
+.poster-dark .poster-table::before { content: ""; position: absolute; inset: -4px 0 auto; height: 8px; background: #e8702a; mask: url(/poster/horizon.webp) 50% 0 / 2400px 8px no-repeat; }
+.poster-dark .poster-shadow { background: rgb(196 86 15 / 0.34); mask: url(/poster/shadow.webp) 0 0 / 100% 100%; }
+.poster-dark .readout, .poster-dark .readout * { color: #f6e9d8; }
+.poster-dark .readout .bg-accent { background: #f6e9d8; }
+@media (min-width: 960px) and (min-height: 600px) and (orientation: landscape) {
+  .poster-dark .controls > :first-child { background: none; border-color: #f6e9d8; color: #f6e9d8; }
 }

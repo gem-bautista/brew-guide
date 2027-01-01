@@ -7,7 +7,8 @@ import ART from './posterArt.json'
  * pictures, in layers; the coffee, the water and the spoon are drawn between
  * them. Every frame is a function of the brew clock, so pausing and skipping
  * just work. The pictures in public/poster and the shapes in posterArt.json
- * are made by art/style-prototypes/work-frame-b/live.py.
+ * are made by art/style-prototypes/work-frame-b/live.py, and the dark theme's
+ * pictures in public/poster/dark by work-night/dark.py beside it.
  *
  * Positions are in a 1280 x 1600 frame. The canvas covers only VIEW of it: the
  * kettle is a picture of its own on top, so that it can leave the screen.
@@ -18,6 +19,14 @@ export const VIEW = { x: 560, y: 410, w: 640, h: 1080 }
 
 const INK = '#0A0E12', AMBER = '#E8902A', STAIN = '#9A4A12', GREY = '#A9BAAE', TEAL = '#5C7A7B', WHITE = '#FFFBEA', DRY = '#6B3515'
 
+export type Theme = 'dark' | 'light'
+/** The dark theme's inks, by the light one they replace: the lights are out, and only the coffee is lit. */
+const DARK: Record<string, string> = {
+  [AMBER]: '#FFB054', [STAIN]: '#7A3A10', [WHITE]: '#D9D4BE', '#C9D3C2': '#8FA39A',
+  '#170C0A': '#C9601A', '#3A140A': '#7A2E0A', '#3B170B': '#9A3E0E', '#4F2212': '#D9731F', '#5A2410': '#CC621A', '#5A260F': '#D9731F', '#6B2E10': '#F0A04A', '#6E2C12': '#D2691E',
+  '#7C3415': '#D2691E', '#8A4216': '#FFC06A', '#A14A1C': '#E07A26', '#A85A1A': '#F09A3E', '#B5661F': '#FFB054', '#D98A2B': '#FFC06A',
+}
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 type Pic = HTMLImageElement
 type P = readonly [number, number]
@@ -25,12 +34,15 @@ const NAMES = ['back', 'glass', 'plate', 'mid', 'paper', 'front', 'kettle', 'gra
 type Name = (typeof NAMES)[number]
 export type Pics = Record<Name, Pic>
 
-export async function loadPics(): Promise<Pics> {
+/** The paper grain is the same in both themes. */
+export const picUrl = (name: Name, theme: Theme) => `${import.meta.env.BASE_URL}poster/${theme === 'dark' && name !== 'grain' ? 'dark/' : ''}${name}.webp`
+
+export async function loadPics(theme: Theme): Promise<Pics> {
   const all = await Promise.all(NAMES.map((name) => new Promise<Pic>((ok, fail) => {
     const img = new Image()
     img.onload = () => ok(img)
     img.onerror = () => fail(new Error(`Could not load the ${name} picture`))
-    img.src = `${import.meta.env.BASE_URL}poster/${name}.webp`
+    img.src = picUrl(name, theme)
   })))
   return Object.fromEntries(NAMES.map((n, i) => [n, all[i]])) as Pics
 }
@@ -123,17 +135,19 @@ export interface Pose { x: number; y: number; deg: number; scale: number }
 /**
  * `still` is for reduced motion: levels follow the clock, and nothing else moves.
  */
-export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Flow, still: boolean) {
+export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Flow, still: boolean, theme: Theme) {
   canvas.width = VIEW.w
   canvas.height = VIEW.h
   const g = canvas.getContext('2d')!
   const grain = g.createPattern(pics.grain, 'repeat')!
   const { pours, swirls, stirs } = flow
   const start = pours[0]?.on ?? Infinity
+  const dark = theme === 'dark', coffee = dark ? '#B4490F' : INK
+  const ink = (color: string) => (dark && DARK[color]) || color
 
   const put = (name: 'back' | 'glass' | 'plate' | 'mid' | 'paper' | 'front') => g.drawImage(pics[name], ART.box[name][0]!, ART.box[name][1]!)
-  const paint = (path: Path2D, color: string | CanvasPattern) => { g.fillStyle = color; g.fill(path) }
-  const paintAll = (v: typeof TOP) => v.forEach(({ path, color }) => paint(path, color))
+  const paint = (path: Path2D, color: string | CanvasPattern) => { g.fillStyle = typeof color === 'string' ? ink(color) : color; g.fill(path) }
+  const paintAll = (v: typeof TOP) => v.forEach(({ path, color }) => paint(path, color === INK ? coffee : color))
 
   /** How freely water runs: it swells at the start of a Pour and dies away at the end. */
   const running = (t: number) => most(pours, ({ on, off }) => ease((t - on) / 0.45) * (1 - ease((t - off + 0.35) / 0.35)))
@@ -149,7 +163,7 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
     else for (const [dx, y] of [[-280, e.y], [-280, 1500], [280, 1500], [280, e.y]] as const) body.lineTo(e.x + dx, y) // the glass cuts it to shape
     g.save()
     g.clip(INSIDE)
-    paint(body, INK)
+    paint(body, coffee)
     g.save()
     g.clip(body)
     g.globalAlpha = clamp(level / 0.1)
@@ -176,7 +190,7 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
   function ripple(e: Ellipse, age: number, strength: number, dx: number) {
     const r = 9 + age * 100, k = e.ry / e.rx
     if (strength <= 0 || r + Math.abs(dx) > e.rx * 0.9) return
-    g.strokeStyle = age < 0.3 ? AMBER : age < 0.65 ? '#B5661F' : '#8A4216'
+    g.strokeStyle = ink(age < 0.3 ? AMBER : age < 0.65 ? '#B5661F' : '#8A4216')
     g.lineCap = 'round'
     g.lineWidth = Math.max(0.1, 3.6 * strength * (1 - age))
     for (const [a, b] of [[0.2, 2.5], [2.9, 6]] as const) {
@@ -232,8 +246,8 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
       drop.bezierCurveTo(x + r * 0.5, y - r, x + r, y - r * 0.4, x + r, y)
       drop.arc(x, y, r, 0, Math.PI)
       drop.bezierCurveTo(x - r, y - r * 0.4, x - r * 0.5, y - r, x, y - r * (1.6 + 1.4 * q))
-      paint(drop, INK)
-      g.fillStyle = AMBER
+      paint(drop, dark ? '#E8802A' : INK)
+      g.fillStyle = ink(AMBER)
       g.beginPath()
       g.ellipse(x - 2.2 * solo, y, 1.5 * solo, 3.4 * solo, 0, 0, 7)
       g.fill()
@@ -277,11 +291,11 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
       g.stroke(shape([...stain.line, ...[...stain.line].reverse()]))
     }
     const chop = (x: number) => 1.8 * wander(x * 0.05, 8) + tilt * (x - now.x) + stir * (2.4 * Math.sin(x * 0.06 - t * 9) + 1.6 * Math.sin(x * 0.11 + t * 13))
-    const coffee = below(now, chop).area
-    paint(coffee, INK)
-    g.clip(coffee)
+    const pool = below(now, chop).area
+    paint(pool, coffee)
+    g.clip(pool)
     paintAll(SHEEN)
-    paint(coffee, grain)
+    paint(pool, grain)
     if (wet < 1) paint(below(now, (x) => chop(x) + wet * 130).area, DRY)
     g.restore()
   }
@@ -340,7 +354,7 @@ export function createPainter(canvas: HTMLCanvasElement, pics: Pics, flow: V60Fl
     g.globalAlpha = clamp(here * 3)
     g.lineCap = 'round'
     for (const [color, width, dx] of [[INK, 19, 0], [GREY, 11, 0], [WHITE, 2, -3]] as const) {
-      g.strokeStyle = color
+      g.strokeStyle = ink(color)
       g.lineWidth = width
       g.beginPath()
       g.moveTo(x0 + dx, y0)

@@ -7,7 +7,6 @@ import { POUR_SEC } from '../../domain/fill'
 import { sceneAt } from '../../domain/scene'
 import { BrewScene } from '../../ui/BrewScene'
 import { PosterScene } from '../../ui/PosterScene'
-import { V60Scene } from '../../ui/V60Scene'
 import { StepList } from './StepList'
 import { RecipePhoto } from '../../ui/RecipePhoto'
 import { Ring, Rule, Sparkle } from '../../ui/Ornaments'
@@ -266,9 +265,8 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
   const target = cumulative[index] ?? 0
   const tagline = counting ? (recipe.iceG !== undefined ? 'Ice in the server?' : 'Get ready') : paused ? 'Paused' : `Step ${index + 1} of ${recipe.steps.length}`
 
-  // shortcut: an Iced V60 keeps the drawn scene, until a newer one has ice; dark keeps the rendered V60, until the poster has a dark version.
-  const hotV60 = recipe.brewer === 'V60' && recipe.iceG === undefined
-  const poster = hotV60 && theme === 'light'
+  // shortcut: an Iced V60 keeps the drawn scene, until the poster has ice.
+  const poster = recipe.brewer === 'V60' && recipe.iceG === undefined
   const live = { recipe, t: counting ? -countIn : elapsed, running: !paused, still: reducedMotion }
   const drawn = (
     <>
@@ -278,7 +276,7 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
   )
 
   return (
-    <div className={`${poster ? 'poster-screen' : ''} mx-auto flex h-svh w-full max-w-xl flex-col overflow-hidden px-5 pb-5 pt-[18px] tab:max-w-3xl tab:px-10 tab:pb-8 tab:pt-6 land:max-w-6xl`}>
+    <div className={`${poster ? `poster-screen ${theme === 'dark' ? 'poster-dark' : ''}` : ''} mx-auto flex h-svh w-full max-w-xl flex-col overflow-hidden px-5 pb-5 pt-[18px] tab:max-w-3xl tab:px-10 tab:pb-8 tab:pt-6 land:max-w-6xl`}>
       <header className="flex h-11 shrink-0 items-center justify-between gap-3">
         <BackLink href={backHref}>{recipe.name}</BackLink>
         <button
@@ -294,7 +292,7 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
       <main className="flex min-h-0 flex-1 flex-col land:grid land:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] land:gap-x-14">
         <section aria-label="Brew" className="brew flex min-h-0 shrink-0 flex-col items-center land:h-full land:justify-center">
           <div className="relative h-[33svh] tab:h-[38svh] land:h-auto land:min-h-0 land:w-full land:flex-1 land:max-h-[62svh]">
-            {poster ? <PosterScene {...live} fallback={drawn} /> : hotV60 ? <V60Scene {...live} theme={theme} fallback={drawn} /> : drawn}
+            {poster ? <PosterScene key={theme} {...live} theme={theme} fallback={drawn} /> : drawn}
             {counting && (
               <div className="absolute inset-0 grid place-items-center" aria-live="assertive">
                 <span key={Math.ceil(countIn)} className="animate-count-in font-display grid size-[clamp(96px,16svh,160px)] place-items-center rounded-full bg-bg/90 text-[clamp(64px,11svh,110px)] font-light leading-none shadow-[0_12px_40px_rgb(150_60_10/0.25)]">
