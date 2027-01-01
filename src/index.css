@@ -38,6 +38,7 @@
   --scene-ice: rgb(206 228 238 / 0.78);
   --scene-steam: rgb(17 17 17 / 0.16);
   --scene-shadow: rgb(150 60 10 / 0.16);
+  --v60-shadow: rgb(0 0 0 / 0.34);
   --scene-cap: #1c1c1c;
 }
 
@@ -65,6 +66,7 @@
     --scene-ice: rgb(196 224 238 / 0.32);
     --scene-steam: rgb(255 255 255 / 0.22);
     --scene-shadow: rgb(242 107 31 / 0.14);
+    --v60-shadow: rgb(0 0 0 / 0.5);
     --scene-cap: #050505;
   }
 }
@@ -92,6 +94,7 @@
   --scene-ice: rgb(196 224 238 / 0.32);
   --scene-steam: rgb(255 255 255 / 0.22);
   --scene-shadow: rgb(242 107 31 / 0.14);
+  --v60-shadow: rgb(0 0 0 / 0.5);
   --scene-cap: #050505;
 }
 
@@ -222,3 +225,31 @@ body {
 
 @keyframes slide-up { from { transform: translateY(100%); } to { transform: none; } }
 .animate-slide-up { animation: slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* The poster scene (ui/PosterScene): a 1280 x 1600 picture standing in the middle of the scene, everything in shares of that.
+   The app's white is the wall. Only the table is printed, and it runs across the whole screen. */
+.poster { position: relative; margin-inline: auto; aspect-ratio: 4 / 5; height: 100%; }
+.poster > * { position: absolute; max-width: none; }
+.poster > canvas, .poster > img, .poster-shadow { transition: opacity 300ms; }
+.poster.loading > canvas, .poster.loading > img, .poster.loading > .poster-shadow { opacity: 0; }
+.poster-shadow { left: 57.8%; bottom: 5%; width: 58.6%; height: 12.5%; background: url(/poster/shadow.webp) 0 0 / 100% 100%; }
+/* --b is how far the table reaches below the scene: behind the numbers, or off the screen where the buttons stand on it too. */
+.poster-table { --b: 92px; left: -100vw; right: -100vw; bottom: calc(-1 * var(--b)); height: calc(18% + var(--b)); background: url(/poster/horizon.webp) 50% -4px / 2400px 8px no-repeat, url(/poster/tooth.webp) 50% 0 / 250px #ec4c18; }
+/* The table and the kettle leave the page column, so the page itself does the clipping. */
+html:has(.poster-screen), html:has(.poster-screen) body { overflow: clip; scrollbar-gutter: auto; }
+.poster-screen { overflow: visible; }
+.poster-screen > header { position: relative; z-index: 1; }
+.poster-screen .brew { position: relative; z-index: 0; margin-bottom: 12px; }
+/* Numbers stand on the table: solid ink, 5:1 on the red. */
+.poster-screen .readout { position: relative; }
+.poster-screen .readout, .poster-screen .readout * { color: #0b0d10; }
+.poster-screen .readout .bg-accent { background: #0b0d10; }
+@media (min-width: 700px) and (min-height: 700px) { .poster-table { --b: 126px; } }
+@media (min-width: 960px) and (min-height: 600px) and (orientation: landscape) {
+  .poster-table { --b: 400px; }
+  .poster-screen .brew, .poster-screen .steps { justify-content: flex-end; margin: 0; padding-bottom: 8px; }
+  /* The list ends above the table's edge; the buttons stand on the table next to the numbers. */
+  .poster-screen .steps { position: relative; z-index: 1; }
+  .poster-screen .controls { margin-top: calc(54px + 11.16svh); }
+  .poster-screen .controls > :first-child { background: #fff; }
+}

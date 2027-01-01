@@ -6,6 +6,8 @@ import { formatClock } from '../../domain/clock'
 import { POUR_SEC } from '../../domain/fill'
 import { sceneAt } from '../../domain/scene'
 import { BrewScene } from '../../ui/BrewScene'
+import { PosterScene } from '../../ui/PosterScene'
+import { V60Scene } from '../../ui/V60Scene'
 import { StepList } from './StepList'
 import { RecipePhoto } from '../../ui/RecipePhoto'
 import { Ring, Rule, Sparkle } from '../../ui/Ornaments'
@@ -252,6 +254,8 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
   onStop: () => void
 }) {
   const reducedMotion = useMediaQuery(REDUCED_MOTION)
+  const deviceDark = useMediaQuery('(prefers-color-scheme: dark)')
+  const theme = (document.documentElement.dataset.theme ?? (deviceDark ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light'
   const cumulative = cumulativeWater(recipe.steps)
   const total = totalWater(recipe)
   const counting = countIn > 0
@@ -262,8 +266,19 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
   const target = cumulative[index] ?? 0
   const tagline = counting ? (recipe.iceG !== undefined ? 'Ice in the server?' : 'Get ready') : paused ? 'Paused' : `Step ${index + 1} of ${recipe.steps.length}`
 
+  // shortcut: an Iced V60 keeps the drawn scene, until a newer one has ice; dark keeps the rendered V60, until the poster has a dark version.
+  const hotV60 = recipe.brewer === 'V60' && recipe.iceG === undefined
+  const poster = hotV60 && theme === 'light'
+  const live = { recipe, t: counting ? -countIn : elapsed, running: !paused, still: reducedMotion }
+  const drawn = (
+    <>
+      <div aria-hidden className="glow absolute left-1/2 top-[55%] aspect-square h-[90%] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+      <BrewScene brewer={recipe.brewer} iced={recipe.iceG !== undefined} scene={scene} className="relative h-full w-full" />
+    </>
+  )
+
   return (
-    <div className="mx-auto flex h-svh w-full max-w-xl flex-col overflow-hidden px-5 pb-5 pt-[18px] tab:max-w-3xl tab:px-10 tab:pb-8 tab:pt-6 land:max-w-6xl">
+    <div className={`${poster ? 'poster-screen' : ''} mx-auto flex h-svh w-full max-w-xl flex-col overflow-hidden px-5 pb-5 pt-[18px] tab:max-w-3xl tab:px-10 tab:pb-8 tab:pt-6 land:max-w-6xl`}>
       <header className="flex h-11 shrink-0 items-center justify-between gap-3">
         <BackLink href={backHref}>{recipe.name}</BackLink>
         <button
@@ -277,10 +292,9 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
       {/* Stacked on a phone or an upright iPad: the scene on top, the list
           below. Sideways, the scene takes the left column and the list the right. */}
       <main className="flex min-h-0 flex-1 flex-col land:grid land:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] land:gap-x-14">
-        <section aria-label="Brew" className="flex min-h-0 shrink-0 flex-col items-center land:h-full land:justify-center">
+        <section aria-label="Brew" className="brew flex min-h-0 shrink-0 flex-col items-center land:h-full land:justify-center">
           <div className="relative h-[33svh] tab:h-[38svh] land:h-auto land:min-h-0 land:w-full land:flex-1 land:max-h-[62svh]">
-            <div aria-hidden className="glow absolute left-1/2 top-[55%] aspect-square h-[90%] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-            <BrewScene brewer={recipe.brewer} iced={recipe.iceG !== undefined} scene={scene} className="relative h-full w-full" />
+            {poster ? <PosterScene {...live} fallback={drawn} /> : hotV60 ? <V60Scene {...live} theme={theme} fallback={drawn} /> : drawn}
             {counting && (
               <div className="absolute inset-0 grid place-items-center" aria-live="assertive">
                 <span key={Math.ceil(countIn)} className="animate-count-in font-display grid size-[clamp(96px,16svh,160px)] place-items-center rounded-full bg-bg/90 text-[clamp(64px,11svh,110px)] font-light leading-none shadow-[0_12px_40px_rgb(150_60_10/0.25)]">
@@ -289,7 +303,7 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
               </div>
             )}
           </div>
-          <div className="mt-2 flex w-full items-end justify-center gap-5 tab:mt-4 tab:gap-8">
+          <div className="readout mt-2 flex w-full items-end justify-center gap-5 tab:mt-4 tab:gap-8">
             <p className="text-right leading-none">
               <span className="font-display block text-[44px] font-light tab:text-[64px]">
                 <Digits text={`${target}`} /><span className="ml-1 text-[0.4em] tracking-normal">g</span>
@@ -304,14 +318,14 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
           </div>
         </section>
 
-        <section aria-label="Steps" className="mt-3 flex min-h-0 flex-1 flex-col tab:mt-6 land:mt-0 land:justify-center">
+        <section aria-label="Steps" className="steps mt-3 flex min-h-0 flex-1 flex-col tab:mt-6 land:mt-0 land:justify-center">
           <p className="shrink-0 text-[17px] font-bold text-accent-text tab:text-[22px]" aria-live="polite">{tagline}</p>
           <StepList
             recipe={recipe}
             live={{ stepIndex: index, secondsToNext: position.secondsToNext, reducedMotion }}
             className="-mx-3 mt-1.5 min-h-0 overflow-y-auto overscroll-contain tab:-mx-4 tab:mt-3 land:flex-none land:max-h-[62svh]"
           />
-          <div className="mt-auto flex w-full shrink-0 gap-2.5 pt-4 tab:gap-3 tab:pt-6 land:mt-6 land:pt-0">
+          <div className="controls mt-auto flex w-full shrink-0 gap-2.5 pt-4 tab:gap-3 tab:pt-6 land:mt-6 land:pt-0">
             {counting ? (
               <>
                 <button className={secondaryClass} onClick={onStop}>Cancel</button>
