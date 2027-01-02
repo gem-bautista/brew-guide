@@ -61,6 +61,7 @@ export function App() {
   const resumable = route.name === 'library' ? loadActiveSession() : null
 
   // The editor goes back to the screen it was opened from; in the Library, to the card it was about.
+  // The Library reads the card's id while rendering, before this effect clears it, so it is used once.
   const openedFrom = useRef<Route>({ name: 'library' })
   const editing = useRef<string>(undefined)
   useEffect(() => {

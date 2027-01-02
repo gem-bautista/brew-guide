@@ -101,7 +101,8 @@ export function duplicateDraft(r: Recipe): RecipeDraft {
 export interface DraftError { field: string; text: string }
 export type DraftResult = { ok: true; recipe: Recipe } | { ok: false; errors: DraftError[] }
 
-const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s))
+/** NaN for anything that is not a finite number, so every range check below turns it down. */
+const toNum = (s: string) => (s.trim() === '' ? undefined : Number.isFinite(Number(s)) ? Number(s) : NaN)
 
 export function draftToRecipe(d: RecipeDraft, nowMs: number): DraftResult {
   const errors: DraftError[] = []
@@ -118,7 +119,7 @@ export function draftToRecipe(d: RecipeDraft, nowMs: number): DraftResult {
   const microns = toNum(d.microns)
   if (microns !== undefined && !(microns > 0)) fail('microns', 'Microns must be a number above 0.')
   const total = parseClock(d.total)
-  if (total === undefined) fail('total', 'Total brew time must look like 3:30.')
+  if (!total) fail('total', 'Total brew time must look like 3:30.')
   if (d.steps.length === 0) fail('steps', 'Add at least one step.')
 
   const steps = d.steps.map((s, i) => {

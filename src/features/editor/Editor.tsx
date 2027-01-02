@@ -178,6 +178,12 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
     setOpen(step.key)
   }
 
+  const removeStep = (key: string) => {
+    setD((prev) => ({ ...prev, steps: prev.steps.filter((s) => s.key !== key) }))
+    // The button just pressed goes away with its step.
+    document.getElementById('f-steps')?.focus({ preventScroll: true })
+  }
+
   const total = parseClock(d.total)
   const heading = <Title title={title} tagline={tagline} />
 
@@ -232,7 +238,7 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
           <div className="-mx-3 mt-5 border-t border-line pt-2">
             <Fold
               open={open === 'grind'} onToggle={() => toggle('grind')} bad={!!(errorFor('zp6') || errorFor('microns'))}
-              summary={<FoldName name="Grind" value={`${d.grindScale}${d.zp6 ? `, ZP6 ${d.zp6}` : ''}`} />}
+              summary={<FoldName name="Grind" value={`${d.grindScale}${d.zp6 ? `, ZP6 ${d.zp6}${d.zp6Estimated ? ' (estimate)' : ''}` : ''}`} />}
             >
               <div className="space-y-3.5">
                 <div className="grid items-start gap-x-3 gap-y-3.5 land:grid-cols-2">
@@ -302,7 +308,7 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
                     </Field>
                   </div>
                   <button type="button" aria-label={`Remove step ${i + 1}`} className="mt-1 flex h-11 items-center gap-2 font-medium text-ink-soft"
-                    onClick={() => setD((prev) => ({ ...prev, steps: prev.steps.filter((x) => x.key !== s.key) }))}>
+                    onClick={() => removeStep(s.key)}>
                     <Icon d={ICON.delete} size={18} />
                     Remove step
                   </button>
@@ -318,7 +324,7 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
       </div>
 
       {/* Always in reach: the way out, what is still wrong, and Save. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
+      <div className="save-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
         <div className={`${page} flex min-h-[72px] items-center gap-3`}>
           <a href={cancelHref} className="-ml-1 flex h-11 items-center gap-1.5 pr-2 font-medium"><Icon d={ICON.close} size={18} />Cancel</a>
           <div role="alert" className="min-w-0 flex-1 text-right text-[15px] leading-snug">

@@ -100,12 +100,12 @@
    wide); it needs height too, so a phone turned sideways keeps the phone
    layout. `land` is an iPad held sideways or a laptop, where the session
    screens split into two columns so a whole brew fits without scrolling.
-   `land` is declared second so it wins where both apply. `wide` is either one:
-   a short laptop window or an iPad mini sideways in Safari is `land` but too
-   short for `tab`. */
+   `land` is declared second so it wins where both apply. `wide` is where
+   the editor has room for two columns: any `tab` screen, and a laptop window or
+   sideways iPad however short, since browser bars can leave those under 600 px. */
 @custom-variant tab (@media (min-width: 700px) and (min-height: 700px));
 @custom-variant wide {
-  @media (min-width: 700px) and (min-height: 700px), (min-width: 960px) and (min-height: 600px) and (orientation: landscape) { @slot; }
+  @media (min-width: 700px) and (min-height: 700px), (min-width: 960px) { @slot; }
 }
 @custom-variant land (@media (min-width: 960px) and (min-height: 600px) and (orientation: landscape));
 
@@ -164,6 +164,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Keeps a field or row reached with Tab from stopping underneath the editor's bottom bar. */
+html:has(.save-bar) { scroll-padding-bottom: 120px; }
 
 /* Drops the browser's own arrow, which sat flush against the edge, and leaves
    room for the chevron that <Select> overlays. */

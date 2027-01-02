@@ -65,6 +65,14 @@ describe('draftToRecipe', () => {
     expect(draftToRecipe(d, 0).ok).toBe(false)
     expect(draftToRecipe({ ...filled(), total: '1:00' }, 0).ok).toBe(false)
   })
+  it('explains impossible numbers in the same plain words', () => {
+    const r = draftToRecipe({ ...filled(), dose: 'Infinity', microns: '1e999', total: '0:00' }, 0)
+    expect(!r.ok && r.errors).toEqual([
+      { field: 'dose', text: 'Coffee dose must be a number above 0.' },
+      { field: 'microns', text: 'Microns must be a number above 0.' },
+      { field: 'total', text: 'Total brew time must look like 3:30.' },
+    ])
+  })
   it('keeps ice only when it is a whole number of grams', () => {
     const r = draftToRecipe({ ...filled(), ice: '80' }, 0)
     expect(r.ok && r.recipe.iceG).toBe(80)
