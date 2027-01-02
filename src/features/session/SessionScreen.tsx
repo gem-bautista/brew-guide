@@ -315,12 +315,12 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
           </div>
         </section>
 
-        <section aria-label="Steps" className="steps mt-3 flex min-h-0 flex-1 flex-col tab:mt-6 land:mt-0 land:justify-center">
+        <section aria-label="Steps" className="steps mt-3 flex min-h-0 flex-1 flex-col tab:mt-6 land:mt-0 land:justify-center land:pt-6">
           <p className="shrink-0 text-[17px] font-bold text-accent-text tab:text-[22px]" aria-live="polite">{tagline}</p>
           <StepList
             recipe={recipe}
             live={{ stepIndex: index, secondsToNext: position.secondsToNext, reducedMotion }}
-            className="-mx-3 mt-1.5 min-h-0 overflow-y-auto overscroll-contain tab:-mx-4 tab:mt-3 land:flex-none land:max-h-[62svh]"
+            className="-mx-3 mt-1.5 min-h-0 overflow-y-auto overscroll-contain tab:-mx-4 tab:mt-3 land:flex-initial land:max-h-[62svh]"
           />
           <div className="controls mt-auto flex w-full shrink-0 gap-2.5 pt-4 tab:gap-3 tab:pt-6 land:mt-6 land:pt-0">
             {counting ? (
