@@ -1,7 +1,7 @@
 import { RecipeSchema, type Recipe } from '../domain/schema'
 
 type Raw = Record<string, unknown>
-/** Every built-in carries a portrait from its author's video or event, cropped to 4:5 in public/photos/recipes. */
+/** Every built-in carries a 4:5 portrait in public/photos/recipes: its author, cut out of a video or event photo, on a flat colour no other recipe uses. */
 const build = (r: Raw): Recipe =>
   RecipeSchema.parse({ origin: 'built-in', scalable: true, photo: `photos/recipes/${String(r.id)}.jpg`, ...r })
 const pour = (id: string, startSec: number, waterG: number, instruction: string, kind: 'pour' | 'bloom' = 'pour') =>
@@ -93,7 +93,7 @@ export const BUILT_IN_RECIPES: Recipe[] = [
   }),
   build({
     id: 'hoffmann-ultimate-v60',
-    photoAlt: 'James Hoffmann talking to camera at his desk',
+    photoAlt: 'James Hoffmann tipping ground coffee into a V60',
     name: 'Ultimate V60 Technique',
     author: 'James Hoffmann',
     brewer: 'V60',
@@ -112,7 +112,7 @@ export const BUILT_IN_RECIPES: Recipe[] = [
   }),
   build({
     id: 'hoffmann-better-1-cup-v60',
-    photoAlt: 'A gooseneck kettle pouring into a plastic V60 on a glass server',
+    photoAlt: 'James Hoffmann holding a gooseneck kettle beside a plastic V60',
     name: 'A Better 1 Cup V60 Technique',
     author: 'James Hoffmann',
     brewer: 'V60',
@@ -134,7 +134,7 @@ export const BUILT_IN_RECIPES: Recipe[] = [
   }),
   build({
     id: 'hedrick-1-2-1-v60',
-    photoAlt: 'Lance Hedrick at his kitchen counter with a V60',
+    photoAlt: 'Lance Hedrick showing a paper filter inside a V60',
     name: '1-2-1 V60',
     author: 'Lance Hedrick',
     brewer: 'V60',
@@ -172,7 +172,7 @@ export const BUILT_IN_RECIPES: Recipe[] = [
   }),
   build({
     id: 'hedrick-aeropress-1',
-    photoAlt: 'Two AeroPress chambers and a filter cap on a white counter',
+    photoAlt: 'Lance Hedrick pouring a kettle into an AeroPress',
     name: 'A Different AeroPress: dark or aged coffee',
     author: 'Lance Hedrick',
     family: 'A Different AeroPress',
@@ -190,7 +190,7 @@ export const BUILT_IN_RECIPES: Recipe[] = [
   }),
   build({
     id: 'hedrick-aeropress-2',
-    photoAlt: 'Lance Hedrick standing behind an AeroPress',
+    photoAlt: 'Lance Hedrick raising a glass cup of coffee',
     name: 'A Different AeroPress: lighter coffee',
     author: 'Lance Hedrick',
     family: 'A Different AeroPress',
