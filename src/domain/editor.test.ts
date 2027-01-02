@@ -41,11 +41,23 @@ describe('draftToRecipe', () => {
     const r = draftToRecipe(d, 0)
     expect(r.ok).toBe(false)
     if (!r.ok) {
-      expect(r.errors).toContain('Give the recipe a name.')
-      expect(r.errors).toContain('Coffee dose must be a number above 0.')
-      expect(r.errors).toContain('Total brew time must look like 3:30.')
-      expect(r.errors).toContain('Step 1: water must be a whole number of grams above 0.')
+      expect(r.errors).toEqual([
+        { field: 'name', text: 'Give the recipe a name.' },
+        { field: 'dose', text: 'Coffee dose must be a number above 0.' },
+        { field: 'total', text: 'Total brew time must look like 3:30.' },
+        { field: `${d.steps[0]!.key}:water`, text: 'Step 1: water must be a whole number of grams above 0.' },
+      ])
     }
+  })
+  it('points at the step that clashes, wherever it sits in the form, and at the brew time when it ends too soon', () => {
+    const d = filled()
+    d.steps[3]!.start = '0:40'
+    d.steps.reverse()
+    const clash = draftToRecipe(d, 0)
+    // In time order the two 0:40 steps are third and fourth; the form lists the added one first.
+    expect(!clash.ok && clash.errors.map((e) => e.field)).toEqual([`${d.steps[1]!.key}:start`])
+    const short = draftToRecipe({ ...filled(), total: '1:00' }, 0)
+    expect(!short.ok && short.errors.map((e) => e.field)).toEqual(['total'])
   })
   it('rejects two steps at the same time and a brew that ends too soon', () => {
     const d = filled()
@@ -58,7 +70,7 @@ describe('draftToRecipe', () => {
     expect(r.ok && r.recipe.iceG).toBe(80)
     expect(draftToRecipe({ ...filled(), ice: '' }, 0).ok && 'ok').toBe('ok')
     const bad = draftToRecipe({ ...filled(), ice: '12.5' }, 0)
-    expect(!bad.ok && bad.errors).toContain('Ice must be a whole number of grams above 0, or empty.')
+    expect(!bad.ok && bad.errors).toEqual([{ field: 'ice', text: 'Ice must be a whole number of grams above 0, or empty.' }])
   })
   it('only marks ZP6 clicks as estimated when a value is given', () => {
     const r = draftToRecipe({ ...filled(), zp6: '', zp6Estimated: true }, 0)

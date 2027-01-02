@@ -7,6 +7,25 @@ export function Sparkle({ size = 20, className = '' }: { size?: number; classNam
   )
 }
 
+/** A line icon drawn from one path, normally one of ICON. Decorative: the button around it carries the words. */
+export function Icon({ d, size = 20 }: { d: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} />
+    </svg>
+  )
+}
+
+export const ICON = {
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  duplicate: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  reset: 'M4 5v5h5M4.6 10A8 8 0 1 1 4 13',
+  delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  close: 'M6 6l12 12M18 6 6 18',
+  down: 'm6 9 6 6 6-6',
+  plus: 'M12 4v16M4 12h16',
+}
+
 /**
  * A stat circle: a filled disc with a thin orange arc around it showing
  * `fraction` (0 to 1) clockwise from the top. Its children sit in the middle.

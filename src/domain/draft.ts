@@ -97,35 +97,38 @@ export function duplicateDraft(r: Recipe): RecipeDraft {
   }
 }
 
-export type DraftResult = { ok: true; recipe: Recipe } | { ok: false; errors: string[] }
+/** `field` is the draft field the message is about: its name, or `<step key>:start` or `:water` for one inside a step. */
+export interface DraftError { field: string; text: string }
+export type DraftResult = { ok: true; recipe: Recipe } | { ok: false; errors: DraftError[] }
 
 const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s))
 
 export function draftToRecipe(d: RecipeDraft, nowMs: number): DraftResult {
-  const errors: string[] = []
-  if (!d.name.trim()) errors.push('Give the recipe a name.')
+  const errors: DraftError[] = []
+  const fail = (field: keyof RecipeDraft | `${string}:start` | `${string}:water`, text: string) => errors.push({ field, text })
+  if (!d.name.trim()) fail('name', 'Give the recipe a name.')
   const dose = toNum(d.dose)
-  if (dose === undefined || !(dose > 0)) errors.push('Coffee dose must be a number above 0.')
+  if (dose === undefined || !(dose > 0)) fail('dose', 'Coffee dose must be a number above 0.')
   const ice = toNum(d.ice)
-  if (ice !== undefined && !(Number.isInteger(ice) && ice > 0)) errors.push('Ice must be a whole number of grams above 0, or empty.')
+  if (ice !== undefined && !(Number.isInteger(ice) && ice > 0)) fail('ice', 'Ice must be a whole number of grams above 0, or empty.')
   const temp = toNum(d.temp)
-  if (temp === undefined || !(temp >= 60 && temp <= 100)) errors.push('Water temperature must be between 60 and 100 °C.')
+  if (temp === undefined || !(temp >= 60 && temp <= 100)) fail('temp', 'Water temperature must be between 60 and 100 °C.')
   const zp6 = toNum(d.zp6)
-  if (zp6 !== undefined && !(zp6 >= 0 && zp6 <= 10)) errors.push('ZP6 clicks must be between 0 and 10, such as 4.7.')
+  if (zp6 !== undefined && !(zp6 >= 0 && zp6 <= 10)) fail('zp6', 'ZP6 clicks must be between 0 and 10, such as 4.7.')
   const microns = toNum(d.microns)
-  if (microns !== undefined && !(microns > 0)) errors.push('Microns must be a number above 0.')
+  if (microns !== undefined && !(microns > 0)) fail('microns', 'Microns must be a number above 0.')
   const total = parseClock(d.total)
-  if (total === undefined) errors.push('Total brew time must look like 3:30.')
-  if (d.steps.length === 0) errors.push('Add at least one step.')
+  if (total === undefined) fail('total', 'Total brew time must look like 3:30.')
+  if (d.steps.length === 0) fail('steps', 'Add at least one step.')
 
   const steps = d.steps.map((s, i) => {
     const label = `Step ${i + 1}`
     const startSec = parseClock(s.start)
-    if (startSec === undefined) errors.push(`${label}: start time must look like 0:45.`)
+    if (startSec === undefined) fail(`${s.key}:start`, `${label}: start time must look like 0:45.`)
     let waterG: number | undefined
     if (carriesWater(s.kind)) {
       waterG = toNum(s.water)
-      if (waterG === undefined || !Number.isInteger(waterG) || waterG <= 0) errors.push(`${label}: water must be a whole number of grams above 0.`)
+      if (waterG === undefined || !Number.isInteger(waterG) || waterG <= 0) fail(`${s.key}:water`, `${label}: water must be a whole number of grams above 0.`)
     }
     return { id: s.key, kind: s.kind, startSec: startSec ?? 0, waterG, instruction: s.instruction.trim() }
   })
@@ -162,7 +165,9 @@ export function draftToRecipe(d: RecipeDraft, nowMs: number): DraftResult {
   return {
     ok: false,
     errors: parsed.error.issues.map((i) =>
-      i.path[0] === 'steps' && typeof i.path[1] === 'number' ? `Step ${i.path[1] + 1} (in time order): ${i.message}.` : `${i.message}.`,
+      i.path[0] === 'steps' && typeof i.path[1] === 'number'
+        ? { field: `${steps[i.path[1]]!.id}:start`, text: `Step ${i.path[1] + 1} (in time order): ${i.message}.` }
+        : { field: i.path[0] === 'totalSec' ? 'total' : String(i.path[0]), text: `${i.message}.` },
     ),
   }
 }

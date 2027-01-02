@@ -100,8 +100,13 @@
    wide); it needs height too, so a phone turned sideways keeps the phone
    layout. `land` is an iPad held sideways or a laptop, where the session
    screens split into two columns so a whole brew fits without scrolling.
-   `land` is declared second so it wins where both apply. */
+   `land` is declared second so it wins where both apply. `wide` is either one:
+   a short laptop window or an iPad mini sideways in Safari is `land` but too
+   short for `tab`. */
 @custom-variant tab (@media (min-width: 700px) and (min-height: 700px));
+@custom-variant wide {
+  @media (min-width: 700px) and (min-height: 700px), (min-width: 960px) and (min-height: 600px) and (orientation: landscape) { @slot; }
+}
 @custom-variant land (@media (min-width: 960px) and (min-height: 600px) and (orientation: landscape));
 
 @theme inline {

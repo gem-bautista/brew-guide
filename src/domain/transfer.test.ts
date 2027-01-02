@@ -7,7 +7,7 @@ import { exportJson, mergeBackup, parseImport } from './transfer'
 const BUILT_IN_IDS = new Set(BUILT_IN_RECIPES.map((r) => r.id))
 const save = (d: RecipeDraft): Recipe => {
   const r = draftToRecipe(d, 1000)
-  if (!r.ok) throw new Error(r.errors.join(' '))
+  if (!r.ok) throw new Error(r.errors.map((e) => e.text).join(' '))
   return r.recipe
 }
 const edit = (dose: string) => save({ ...recipeToDraft(BUILT_IN_RECIPES.find((r) => r.id === 'kasuya-46-balanced')!), dose })

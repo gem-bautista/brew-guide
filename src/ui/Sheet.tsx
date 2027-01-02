@@ -74,7 +74,7 @@ export function Sheet({ open, title, onClose, children, footer }: {
       >
         <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line" />
         <div className="flex items-center justify-between gap-4 px-5 pb-2 pt-3">
-          <h2 id={headingId} className="font-heading text-3xl">{title}</h2>
+          <h2 id={headingId} className="min-w-0 font-heading text-3xl [overflow-wrap:anywhere]">{title}</h2>
           <button
             onClick={onClose}
             aria-label={`Close ${title}`}

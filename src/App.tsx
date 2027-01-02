@@ -10,7 +10,7 @@ import { SessionScreen } from './features/session/SessionScreen'
 import { loadEditedRecipes, loadFavorites, loadPersonalRecipes, saveEditedRecipes, saveFavorites, savePersonalRecipes } from './storage/library'
 import { applyTheme, loadTheme, type ThemeChoice } from './storage/theme'
 import { loadActiveSession } from './storage/activeSession'
-import { hrefFor, navigate, useRoute } from './router'
+import { hrefFor, navigate, useRoute, type Route } from './router'
 
 const BUILT_IN_IDS: ReadonlySet<string> = new Set(BUILT_IN_RECIPES.map((r) => r.id))
 
@@ -60,6 +60,18 @@ export function App() {
   // started, finished or discarded on another screen.
   const resumable = route.name === 'library' ? loadActiveSession() : null
 
+  // The editor goes back to the screen it was opened from; in the Library, to the card it was about.
+  const openedFrom = useRef<Route>({ name: 'library' })
+  const editing = useRef<string>(undefined)
+  useEffect(() => {
+    if (route.name === 'library' || route.name === 'recipe') {
+      openedFrom.current = route
+      editing.current = undefined
+    } else {
+      editing.current = route.name === 'new' ? undefined : route.id
+    }
+  }, [route])
+
   const changeTheme = useCallback((choice: ThemeChoice) => {
     applyTheme(choice)
     setTheme(choice)
@@ -79,7 +91,8 @@ export function App() {
   const saveRecipe = useCallback((recipe: Recipe) => {
     const setList = recipe.origin === 'edited' ? setEdited : setPersonal
     setList((prev) => withSaved(prev, recipe))
-    navigate({ name: 'recipe', id: recipe.id })
+    editing.current = recipe.id
+    navigate(openedFrom.current.name === 'library' ? { name: 'library' } : { name: 'recipe', id: recipe.id })
   }, [setEdited, setPersonal])
 
   const resetEdited = useCallback((recipe: Recipe) => {
@@ -95,8 +108,8 @@ export function App() {
       next.delete(recipe.id)
       updateFavorites(next)
     }
-    navigate({ name: 'library' })
-  }, [favorites, setPersonal, updateFavorites])
+    if (route.name !== 'library') navigate({ name: 'library' })
+  }, [favorites, route.name, setPersonal, updateFavorites])
 
   const exportBackup = useCallback(() => {
     downloadText('brew-guide-backup.json', exportJson({ personal, edited }, favorites))
@@ -116,20 +129,20 @@ export function App() {
   }, [personal, edited, favorites, setPersonal, setEdited, updateFavorites])
 
   const library = hrefFor({ name: 'library' })
+  const back = hrefFor(openedFrom.current)
 
   if (route.name === 'new') {
-    return <Editor key="new" title="New recipe" initial={templateDraft()} cancelHref={library} onSave={saveRecipe} />
+    return <Editor key="new" title="New recipe" tagline="Write down your own" initial={templateDraft()} cancelHref={back} onSave={saveRecipe} />
   }
 
   if (route.name === 'duplicate' || route.name === 'edit' || route.name === 'recipe') {
     const recipe = recipes.find((r) => r.id === route.id)
     if (!recipe) return <NotFound />
-    const here = hrefFor({ name: 'recipe', id: recipe.id })
     if (route.name === 'duplicate') {
-      return <Editor key={`dup-${recipe.id}`} title="Duplicate and edit" initial={duplicateDraft(recipe)} cancelHref={here} onSave={saveRecipe} />
+      return <Editor key={`dup-${recipe.id}`} title="Your copy" tagline={`Copied from ${recipe.name}`} initial={duplicateDraft(recipe)} cancelHref={back} onSave={saveRecipe} />
     }
     if (route.name === 'edit') {
-      return <Editor key={`edit-${recipe.id}`} title="Edit recipe" initial={recipeToDraft(recipe)} cancelHref={here} onSave={saveRecipe} />
+      return <Editor key={`edit-${recipe.id}`} title="Edit recipe" tagline={recipe.origin === 'personal' ? 'Your own recipe' : `Based on ${recipe.author}`} initial={recipeToDraft(recipe)} cancelHref={back} onSave={saveRecipe} />
     }
     return (
       <SessionScreen
@@ -156,6 +169,9 @@ export function App() {
       recipes={recipes}
       favorites={favorites}
       onToggleFavorite={toggleFavorite}
+      onReset={resetEdited}
+      onDelete={deletePersonal}
+      returnTo={editing.current}
       onExport={exportBackup}
       onImport={importBackup}
       theme={theme}

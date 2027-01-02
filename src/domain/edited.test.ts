@@ -9,7 +9,7 @@ const original = BUILT_IN_RECIPES.find((r) => r.id === 'kasuya-46-balanced')!
 
 const save = (d: RecipeDraft): Recipe => {
   const r = draftToRecipe(d, 1000)
-  if (!r.ok) throw new Error(r.errors.join(' '))
+  if (!r.ok) throw new Error(r.errors.map((e) => e.text).join(' '))
   return r.recipe
 }
 const edit = (over: Partial<RecipeDraft>, of = original) => save({ ...recipeToDraft(of), ...over })
