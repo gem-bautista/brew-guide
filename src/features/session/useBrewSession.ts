@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Recipe } from '../../domain/schema'
 import {
-  advanceEarly, COUNT_IN_SEC, countInLeft, elapsedSec, isResumable, pauseSession, positionAt, resumeSession, skipCountIn,
+  advanceEarly, COUNT_IN_SEC, countInLeft, elapsedSec, pauseSession, positionAt, resumeSession, skipCountIn,
   startSession, type Session,
 } from '../../domain/session'
 import { clearActiveSession, loadActiveSession, saveActiveSession } from '../../storage/activeSession'
 import { setBrewing } from '../../appUpdate'
+import { keepAwake } from './keepAwake'
 
 function beep(ctx: AudioContext | null) {
   if (!ctx) return
@@ -27,9 +28,8 @@ export function useBrewSession() {
   const [now, setNow] = useState(() => Date.now())
   const [resumable, setResumable] = useState<{ recipe: Recipe; session: Session } | null>(() => {
     const stored = loadActiveSession()
-    if (stored && isResumable(stored.session, Date.now())) return stored
-    if (stored) clearActiveSession()
-    return null
+    if (!stored) clearActiveSession()
+    return stored
   })
   const audio = useRef<AudioContext | null>(null)
   const lastIndex = useRef(-2)
@@ -71,12 +71,7 @@ export function useBrewSession() {
   }, [counting, running])
 
   // Keep the screen awake while brewing.
-  useEffect(() => {
-    if (!running || !('wakeLock' in navigator)) return
-    let lock: WakeLockSentinel | null = null
-    navigator.wakeLock.request('screen').then((l) => (lock = l)).catch(() => {})
-    return () => void lock?.release().catch(() => {})
-  }, [running])
+  useEffect(() => (running ? keepAwake() : undefined), [running])
 
   // Hold back an app update while this brew is on screen, Brew done included.
   const onScreen = session !== null
@@ -120,21 +115,16 @@ export function useBrewSession() {
   }, [])
 
   const togglePause = useCallback(() => {
-    setSession((s) => {
-      if (!s) return s
-      const t = Date.now()
-      setNow(t)
-      return s.pausedAtMs === undefined ? pauseSession(s, t) : resumeSession(s, t)
-    })
+    const t = Date.now()
+    setNow(t)
+    setSession((s) => s && (s.pausedAtMs === undefined ? pauseSession(s, t) : resumeSession(s, t)))
   }, [])
 
   const next = useCallback(() => {
-    setSession((s) => {
-      if (!s || !recipe) return s
-      const t = Date.now()
-      setNow(t)
-      return countInLeft(s, t) > 0 ? skipCountIn(s, t) : advanceEarly(s, recipe.steps, recipe.totalSec, t)
-    })
+    if (!recipe) return
+    const t = Date.now()
+    setNow(t)
+    setSession((s) => s && (countInLeft(s, t) > 0 ? skipCountIn(s, t) : advanceEarly(s, recipe.steps, recipe.totalSec, t)))
   }, [recipe])
 
   const stop = useCallback(() => {

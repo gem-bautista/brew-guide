@@ -1,7 +1,7 @@
 ﻿import { z } from 'zod'
 import { RecipeSchema } from '../domain/schema'
 import type { Recipe } from '../domain/schema'
-import type { Session } from '../domain/session'
+import { isResumable, type Session } from '../domain/session'
 
 const KEY = 'brew-guide:active-session'
 
@@ -20,12 +20,13 @@ export interface StoredSession {
   session: Session
 }
 
+/** The brew left running, or null once it is too old to resume. */
 export function loadActiveSession(): StoredSession | null {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const parsed = StoredSchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data : null
+    return parsed.success && isResumable(parsed.data.session, parsed.data.recipe.totalSec, Date.now()) ? parsed.data : null
   } catch {
     return null
   }

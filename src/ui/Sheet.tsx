@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useEffectEvent, useId, useRef } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -17,6 +17,8 @@ export function Sheet({ open, title, onClose, children, footer }: {
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const headingId = useId()
+  // Callers pass a new function on every render. The effect below moves focus, so it must not run again for that.
+  const close = useEffectEvent(onClose)
 
   useEffect(() => {
     if (!open) return
@@ -27,7 +29,7 @@ export function Sheet({ open, title, onClose, children, footer }: {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        onClose()
+        close()
         return
       }
       if (e.key !== 'Tab' || !panel.current) return
@@ -53,7 +55,7 @@ export function Sheet({ open, title, onClose, children, footer }: {
       document.body.style.overflow = previousOverflow
       opener?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 

@@ -1,5 +1,4 @@
-﻿import { z } from 'zod'
-import { RecipeSchema, type Recipe } from '../domain/schema'
+﻿import { RecipeSchema, type Recipe } from '../domain/schema'
 
 const FAVORITES_KEY = 'brew-guide:favorites'
 const PERSONAL_KEY = 'brew-guide:personal-recipes'
@@ -24,18 +23,18 @@ function write(key: string, value: unknown): boolean {
   }
 }
 
-export function loadFavorites(): Set<string> {
-  const parsed = z.array(z.string()).safeParse(read(FAVORITES_KEY))
-  return new Set(parsed.success ? parsed.data : [])
-}
-
-export function saveFavorites(ids: ReadonlySet<string>): void {
-  write(FAVORITES_KEY, [...ids])
-}
-
 function readList(key: string): unknown[] {
   const raw = read(key)
   return Array.isArray(raw) ? raw : []
+}
+
+export function loadFavorites(): Set<string> {
+  return new Set(readList(FAVORITES_KEY).filter((id) => typeof id === 'string'))
+}
+
+/** Returns false if the favorites could not be saved. */
+export function saveFavorites(ids: ReadonlySet<string>): boolean {
+  return write(FAVORITES_KEY, [...ids])
 }
 
 /** Recipes that fail validation are skipped so one bad entry cannot break the Library. */
@@ -46,19 +45,20 @@ function valid(raw: unknown[], origin: Recipe['origin']): Recipe[] {
   })
 }
 
+/**
+ * Entries that could not be read, such as ones from a newer version, stay on disk until a recipe with the
+ * same id replaces them. Returns false if the recipes could not be saved; they then last only until the page closes.
+ */
+function saveList(key: string, origin: Recipe['origin'], recipes: readonly Recipe[]): boolean {
+  const replaced = new Set(recipes.map((r) => r.id))
+  const unread = readList(key).filter((r) => valid([r], origin).length === 0 && !replaced.has((r as Recipe | null)?.id ?? ''))
+  return write(key, [...recipes, ...unread])
+}
+
 export const loadPersonalRecipes = (): Recipe[] => valid(readList(PERSONAL_KEY), 'personal')
 
 /** The user's versions of Built-in recipes. One that cannot be read is left out, so its original shows. */
 export const loadEditedRecipes = (): Recipe[] => valid(readList(EDITED_KEY), 'edited')
 
-/** Returns false if the recipes could not be saved; they then last only until the page closes. */
-export function savePersonalRecipes(recipes: readonly Recipe[]): boolean {
-  return write(PERSONAL_KEY, recipes)
-}
-
-/** Like savePersonalRecipes, but edits that could not be read stay on disk until a new edit of the same recipe replaces them. */
-export function saveEditedRecipes(recipes: readonly Recipe[]): boolean {
-  const replaced = new Set(recipes.map((r) => r.id))
-  const unread = readList(EDITED_KEY).filter((r) => valid([r], 'edited').length === 0 && !replaced.has((r as Recipe | null)?.id ?? ''))
-  return write(EDITED_KEY, [...recipes, ...unread])
-}
+export const savePersonalRecipes = (recipes: readonly Recipe[]): boolean => saveList(PERSONAL_KEY, 'personal', recipes)
+export const saveEditedRecipes = (recipes: readonly Recipe[]): boolean => saveList(EDITED_KEY, 'edited', recipes)

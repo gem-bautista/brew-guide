@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { BUILT_IN_RECIPES } from './data/builtInRecipes'
 import { duplicateDraft, recipeToDraft, templateDraft } from './domain/draft'
 import { libraryRecipes } from './domain/library'
@@ -32,85 +32,77 @@ function NotFound() {
 
 const actionClass = 'grid h-12 flex-1 place-items-center rounded-sm border border-ink text-base font-bold tab:h-14 tab:text-lg'
 
-/** A list of recipes kept in storage; `failed` is true while its latest change could not be saved. */
-function useSavedRecipes(load: () => Recipe[], save: (recipes: readonly Recipe[]) => boolean) {
-  const [recipes, setRecipes] = useState(load)
+/** A value kept in storage. Changing it saves it, and nothing else does; `failed` is true while its latest change could not be saved. */
+function useSaved<T>(load: () => T, save: (value: T) => boolean) {
+  const [value, setValue] = useState(load)
   const [failed, setFailed] = useState(false)
-  // Skip the first run so loading never rewrites storage (an entry that fails validation stays on disk until the user changes something).
-  const loaded = useRef(false)
-  useEffect(() => {
-    if (loaded.current) setFailed(!save(recipes))
-    loaded.current = true
-  }, [recipes, save])
-  return [recipes, setRecipes, failed] as const
+  /** False if the change could not be saved: it then lasts only until the page closes. */
+  const change = useCallback((next: T): boolean => {
+    const saved = save(next)
+    setFailed(!saved)
+    setValue(next)
+    return saved
+  }, [save])
+  return [value, change, failed] as const
 }
 
 const withSaved = (list: Recipe[], recipe: Recipe) =>
   list.some((r) => r.id === recipe.id) ? list.map((r) => (r.id === recipe.id ? recipe : r)) : [...list, recipe]
 
 export function App() {
-  const route = useRoute()
-  const [favorites, setFavorites] = useState(loadFavorites)
-  const [personal, setPersonal, personalFailed] = useSavedRecipes(loadPersonalRecipes, savePersonalRecipes)
-  const [edited, setEdited, editedFailed] = useSavedRecipes(loadEditedRecipes, saveEditedRecipes)
+  const { route, previous, openedFrom } = useRoute()
+  const [favorites, setFavorites, favoritesFailed] = useSaved(loadFavorites, saveFavorites)
+  const [personal, setPersonal, personalFailed] = useSaved(loadPersonalRecipes, savePersonalRecipes)
+  const [edited, setEdited, editedFailed] = useSaved(loadEditedRecipes, saveEditedRecipes)
+  const storageError = favoritesFailed || personalFailed || editedFailed
   const [theme, setTheme] = useState(loadTheme)
   const recipes = useMemo(() => libraryRecipes(BUILT_IN_RECIPES, edited, personal), [edited, personal])
 
   // Read on each visit to the Library, so the banner reflects a brew that was
   // started, finished or discarded on another screen.
-  const resumable = route.name === 'library' ? loadActiveSession() : null
+  const stored = route.name === 'library' ? loadActiveSession() : null
+  // A brew whose recipe was deleted has no page to go back to.
+  const resumable = stored && recipes.some((r) => r.id === stored.recipe.id) ? stored : null
 
-  // The editor goes back to the screen it was opened from; in the Library, to the card it was about.
-  // The Library reads the card's id while rendering, before this effect clears it, so it is used once.
-  const openedFrom = useRef<Route>({ name: 'library' })
-  const editing = useRef<string>(undefined)
-  useEffect(() => {
-    if (route.name === 'library' || route.name === 'recipe') {
-      openedFrom.current = route
-      editing.current = undefined
-    } else {
-      editing.current = route.name === 'new' ? undefined : route.id
-    }
-  }, [route])
+  // Coming back from the editor, the Library shows the card it was about: the recipe just saved there, or the one it opened with.
+  const [lastSave, setLastSave] = useState<{ editor: Route; id: string }>()
+  const editor = previous && previous.name !== 'library' && previous.name !== 'recipe' ? previous : undefined
+  const openedWith = editor && editor.name !== 'new' ? editor.id : undefined
+  const returnTo = editor && lastSave?.editor === editor ? lastSave.id : openedWith
 
   const changeTheme = useCallback((choice: ThemeChoice) => {
     applyTheme(choice)
     setTheme(choice)
   }, [])
 
-  const updateFavorites = useCallback((next: Set<string>) => {
-    saveFavorites(next)
-    setFavorites(next)
-  }, [])
-
   const toggleFavorite = useCallback((id: string) => {
     const next = new Set(favorites)
     if (!next.delete(id)) next.add(id)
-    updateFavorites(next)
-  }, [favorites, updateFavorites])
+    setFavorites(next)
+  }, [favorites, setFavorites])
 
   const saveRecipe = useCallback((recipe: Recipe) => {
-    const setList = recipe.origin === 'edited' ? setEdited : setPersonal
-    setList((prev) => withSaved(prev, recipe))
-    editing.current = recipe.id
-    navigate(openedFrom.current.name === 'library' ? { name: 'library' } : { name: 'recipe', id: recipe.id })
-  }, [setEdited, setPersonal])
+    if (recipe.origin === 'edited') setEdited(withSaved(edited, recipe))
+    else setPersonal(withSaved(personal, recipe))
+    setLastSave({ editor: route, id: recipe.id })
+    navigate(openedFrom.name === 'library' ? { name: 'library' } : { name: 'recipe', id: recipe.id })
+  }, [edited, personal, route, openedFrom, setEdited, setPersonal])
 
   const resetEdited = useCallback((recipe: Recipe) => {
     if (!window.confirm(`Reset "${recipe.name}"? Your changes are removed and the original comes back. This cannot be undone.`)) return
-    setEdited((prev) => prev.filter((r) => r.id !== recipe.id))
-  }, [setEdited])
+    setEdited(edited.filter((r) => r.id !== recipe.id))
+  }, [edited, setEdited])
 
   const deletePersonal = useCallback((recipe: Recipe) => {
     if (!window.confirm(`Delete "${recipe.name}"? This cannot be undone.`)) return
-    setPersonal((prev) => prev.filter((r) => r.id !== recipe.id))
+    setPersonal(personal.filter((r) => r.id !== recipe.id))
     if (favorites.has(recipe.id)) {
       const next = new Set(favorites)
       next.delete(recipe.id)
-      updateFavorites(next)
+      setFavorites(next)
     }
     if (route.name !== 'library') navigate({ name: 'library' })
-  }, [favorites, route.name, setPersonal, updateFavorites])
+  }, [favorites, personal, route.name, setFavorites, setPersonal])
 
   const exportBackup = useCallback(() => {
     downloadText('brew-guide-backup.json', exportJson({ personal, edited }, favorites))
@@ -120,17 +112,18 @@ export function App() {
     const result = parseImport(text)
     if (!result.ok) return result.error
     const merged = mergeBackup({ personal, edited }, result, BUILT_IN_IDS)
-    setPersonal(merged.personal)
-    setEdited(merged.edited)
-    updateFavorites(new Set([...favorites, ...result.favorites]))
+    const saved = [setPersonal(merged.personal), setEdited(merged.edited), setFavorites(new Set([...favorites, ...result.favorites]))]
     const n = result.recipes.length + result.edited.length
     const apart = merged.addedApart ? ` ${merged.addedApart} differed from your own edit, so both are kept: look for "(imported)".` : ''
     const skipped = result.skipped ? ` ${result.skipped} could not be read and were skipped.` : ''
-    return `Imported ${n} ${n === 1 ? 'recipe' : 'recipes'}.${apart}${skipped}`
-  }, [personal, edited, favorites, setPersonal, setEdited, updateFavorites])
+    const count = `${n} ${n === 1 ? 'recipe' : 'recipes'}`
+    return saved.every(Boolean)
+      ? `Imported ${count}.${apart}${skipped}`
+      : `Read ${count}, but this browser’s storage is full, so they could not all be saved. What is missing lasts only until you close this page.${apart}${skipped}`
+  }, [personal, edited, favorites, setPersonal, setEdited, setFavorites])
 
   const library = hrefFor({ name: 'library' })
-  const back = hrefFor(openedFrom.current)
+  const back = hrefFor(openedFrom)
 
   if (route.name === 'new') {
     return <Editor key="new" title="New recipe" tagline="Write down your own" initial={templateDraft()} cancelHref={back} onSave={saveRecipe} />
@@ -151,13 +144,13 @@ export function App() {
         key={`${recipe.origin}-${recipe.id}`}
         recipe={recipe}
         backHref={library}
+        storageError={storageError}
         favorite={{ on: favorites.has(recipe.id), onToggle: () => toggleFavorite(recipe.id) }}
         extra={
           <>
             <a className={actionClass} href={hrefFor({ name: 'edit', id: recipe.id })}>Edit</a>
-            {recipe.origin === 'personal'
-              ? <button className={actionClass} onClick={() => deletePersonal(recipe)}>Delete</button>
-              : <a className={`${actionClass} whitespace-nowrap px-3`} href={hrefFor({ name: 'duplicate', id: recipe.id })}>Duplicate and edit</a>}
+            <a className={`${actionClass} whitespace-nowrap px-3`} href={hrefFor({ name: 'duplicate', id: recipe.id })}>Duplicate and edit</a>
+            {recipe.origin === 'personal' && <button className={actionClass} onClick={() => deletePersonal(recipe)}>Delete</button>}
             {recipe.origin === 'edited' && <button className={actionClass} onClick={() => resetEdited(recipe)}>Reset</button>}
           </>
         }
@@ -172,13 +165,13 @@ export function App() {
       onToggleFavorite={toggleFavorite}
       onReset={resetEdited}
       onDelete={deletePersonal}
-      returnTo={editing.current}
+      returnTo={returnTo}
       onExport={exportBackup}
       onImport={importBackup}
       theme={theme}
       onThemeChange={changeTheme}
       resumable={resumable}
-      storageError={personalFailed || editedFailed}
+      storageError={storageError}
     />
   )
 }

@@ -8,6 +8,7 @@ import type { StoredSession } from '../../storage/activeSession'
 import { RecipePhoto } from '../../ui/RecipePhoto'
 import { Icon, ICON, Rule, Sparkle } from '../../ui/Ornaments'
 import { Sheet } from '../../ui/Sheet'
+import { StorageWarning } from '../../ui/StorageWarning'
 import { FilterSheet, activeFilterCount } from './FilterSheet'
 import { SettingsSheet } from './SettingsSheet'
 
@@ -167,7 +168,7 @@ export function Library({ recipes, favorites, onToggleFavorite, onReset, onDelet
   onThemeChange: (choice: ThemeChoice) => void
   /** A brew left running, so the Library can offer to go back to it. */
   resumable: StoredSession | null
-  /** The browser refused to save the personal recipes, most likely because photos filled its storage. */
+  /** The browser refused to save the latest change. */
   storageError: boolean
 }) {
   const [query, setQuery] = useState<LibraryQuery>(DEFAULT_QUERY)
@@ -180,13 +181,14 @@ export function Library({ recipes, favorites, onToggleFavorite, onReset, onDelet
   const closeManage = useCallback(() => setManaging(undefined), [])
   const count = useRef<HTMLParagraphElement>(null)
 
-  // Only on arrival, so a later filter change cannot pull the page back to this card.
+  // Only the card given on arrival, so a later change cannot pull the page back to it.
+  const [arrivedAt] = useState(returnTo)
   useEffect(() => {
-    const dots = returnTo && document.getElementById(manageId(returnTo))
+    const dots = arrivedAt && document.getElementById(manageId(arrivedAt))
     if (!dots) return
     dots.focus({ preventScroll: true })
     dots.scrollIntoView({ block: 'center' })
-  }, [])
+  }, [arrivedAt])
 
   const thenClose = (act: (recipe: Recipe) => void) => (recipe: Recipe) => {
     act(recipe)
@@ -243,11 +245,7 @@ export function Library({ recipes, favorites, onToggleFavorite, onReset, onDelet
         ))}
       </div>
 
-      {storageError && (
-        <p role="alert" className="mt-3 rounded-2xl bg-accent-tint px-4 py-3 text-[15px]">
-          Your latest change could not be saved because this browser&rsquo;s storage is full. Remove a photo from one of your recipes, or save a backup from Settings.
-        </p>
-      )}
+      {storageError && <StorageWarning />}
 
       <section className="relative mt-1.5 text-center">
         <Sparkle size={24} className="absolute left-0.5 top-0 text-ink" />

@@ -9,6 +9,7 @@ import { BrewScene } from '../../ui/BrewScene'
 import { PosterScene } from '../../ui/PosterScene'
 import { StepList } from './StepList'
 import { RecipePhoto } from '../../ui/RecipePhoto'
+import { StorageWarning } from '../../ui/StorageWarning'
 import { Ring, Rule, Sparkle } from '../../ui/Ornaments'
 import { Star, Wordmark } from '../library/Library'
 import { useBrewSession } from './useBrewSession'
@@ -105,11 +106,12 @@ const ICON = {
   time: 'M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 13V9.5M10 3h4',
 }
 
-function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResume, onDiscard }: {
+function Preview({ recipe, backHref, extra, favorite, storageError, onStart, resumable, onResume, onDiscard }: {
   recipe: Recipe
   backHref?: string
   extra?: React.ReactNode
   favorite?: { on: boolean; onToggle: () => void }
+  storageError: boolean
   onStart: (r: Recipe) => void
   resumable: ReturnType<typeof useBrewSession>['resumable']
   onResume: () => void
@@ -139,6 +141,8 @@ function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResu
           </button>
         )}
       </header>
+
+      {storageError && <StorageWarning />}
 
       {/* One column on a phone or an upright iPad. Sideways, the photo takes the
           left column and the title and details share the right one. */}
@@ -404,11 +408,13 @@ function Finished({ recipe, backHref, onAgain }: { recipe: Recipe; backHref?: st
   )
 }
 
-export function SessionScreen({ recipe, backHref, extra, favorite }: {
+export function SessionScreen({ recipe, backHref, extra, favorite, storageError }: {
   recipe: Recipe
   backHref?: string
   extra?: React.ReactNode
   favorite?: { on: boolean; onToggle: () => void }
+  /** The browser refused to save the latest change. */
+  storageError: boolean
 }) {
   const b = useBrewSession()
   // Each screen starts at the top. Otherwise starting a brew from a scrolled
@@ -420,7 +426,7 @@ export function SessionScreen({ recipe, backHref, extra, favorite }: {
 
   if (!b.recipe || !b.position) {
     return (
-      <Preview recipe={recipe} backHref={backHref} extra={extra} favorite={favorite}
+      <Preview recipe={recipe} backHref={backHref} extra={extra} favorite={favorite} storageError={storageError}
         onStart={b.start} resumable={b.resumable} onResume={b.resume} onDiscard={b.discard} />
     )
   }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUILT_IN_RECIPES } from '../data/builtInRecipes'
-import { loadEditedRecipes, saveEditedRecipes } from '../storage/library'
+import { loadEditedRecipes, loadFavorites, loadPersonalRecipes, saveEditedRecipes, savePersonalRecipes } from '../storage/library'
 import { draftToRecipe, duplicateDraft, recipeToDraft, type RecipeDraft } from './draft'
 import { DEFAULT_QUERY, libraryRecipes, queryRecipes } from './library'
 import type { Recipe } from './schema'
@@ -72,5 +72,18 @@ describe('saved edits', () => {
     saveEditedRecipes([other])
     expect(loadEditedRecipes()).toEqual([other])
     expect(JSON.parse(disk.get(KEY)!)).toContainEqual(broken)
+  })
+  it('and Personal recipes that cannot be read stay on disk too: they have no original to go back to', () => {
+    const mine = save(duplicateDraft(original))
+    const broken = { ...mine, id: 'broken', steps: 'from a newer version' }
+    disk.set('brew-guide:personal-recipes', JSON.stringify([broken]))
+    expect(loadPersonalRecipes()).toEqual([])
+    savePersonalRecipes([mine])
+    expect(loadPersonalRecipes()).toEqual([mine])
+    expect(JSON.parse(disk.get('brew-guide:personal-recipes')!)).toContainEqual(broken)
+  })
+  it('do not lose every favorite to one that cannot be read', () => {
+    disk.set('brew-guide:favorites', JSON.stringify(['a', 7, 'b']))
+    expect([...loadFavorites()]).toEqual(['a', 'b'])
   })
 })

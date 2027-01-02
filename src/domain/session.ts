@@ -70,10 +70,12 @@ export function advanceEarly(s: Session, steps: readonly Step[], totalSec: numbe
   return target > elapsed ? { ...s, skippedSec: s.skippedSec + (target - elapsed) } : s
 }
 
-/** A stored session older than this is discarded instead of offered for resume. */
+/** How long after it started, or was paused, a stored session is still offered for resume. */
 export const RESUME_WINDOW_MS = 10 * 60 * 1000
 
-export function isResumable(s: Session, nowMs: number): boolean {
-  return nowMs - s.startedAtMs <= RESUME_WINDOW_MS
+/** A brew that is still running can always be resumed, however long it takes. A paused one is forgotten in time, or it would be offered for ever. */
+export function isResumable(s: Session, totalSec: number, nowMs: number): boolean {
+  const running = s.pausedAtMs === undefined && elapsedSec(s, nowMs) < totalSec
+  return running || nowMs - (s.pausedAtMs ?? s.startedAtMs) <= RESUME_WINDOW_MS
 }
 

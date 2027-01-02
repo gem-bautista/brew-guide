@@ -31,7 +31,8 @@ You can edit any built-in recipe and reset it to the original later, copy one, o
 ```sh
 npm install
 npm run dev      # start the dev server
-npm test         # run the tests
+npm test         # run the unit tests
+npm run check    # lint, types, tests, build and browser tests; run before pushing
 npm run build    # type-check and build the installable app into dist/
 ```
 

@@ -1,0 +1,63 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "react", "import", "vitest", "unicorn", "oxc"],
+  "jsPlugins": ["./lint/house.js"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["art", "dist", "public", ".claude", ".impeccable"],
+  "rules": {
+    "house/no-callback-prop-in-effect-deps": "error",
+    "house/no-ignored-save": "error",
+    "house/pure-state-updater": "error",
+    "house/format": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "import/no-default-export": "error",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "vitest/expect-expect": "off",
+    "vitest/no-conditional-expect": "off",
+    "vitest/no-disabled-tests": "error",
+    "vitest/no-focused-tests": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "excludeFiles": ["src/storage/**", "src/**/*.test.ts"],
+      "rules": {
+        "no-restricted-globals": ["error", { "name": "localStorage", "message": "Only src/storage may touch localStorage: it validates what it reads, keeps entries it cannot read, and reports a full storage. Add a load/save pair there and call that." }]
+      }
+    },
+    {
+      "files": ["src/**"],
+      "excludeFiles": ["src/features/session/keepAwake.ts"],
+      "rules": {
+        "no-restricted-properties": ["error",
+          { "object": "navigator", "property": "wakeLock", "message": "Browsers drop a wake lock whenever the page is hidden, so a single request lets the screen sleep mid-brew. Use keepAwake() from src/features/session/keepAwake.ts, which asks again." },
+          { "object": "window", "property": "localStorage", "message": "Only src/storage may touch localStorage. Add a load/save pair there and call that." }
+        ]
+      }
+    },
+    {
+      "files": ["src/domain/**"],
+      "excludeFiles": ["src/domain/**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "group": ["react", "react-dom", "**/storage/*", "**/ui/*", "**/features/*", "**/data/*"], "message": "src/domain is plain logic that the Node tests can run. Pass what you need in as an argument, or move this code to the layer that uses it." }] }]
+      }
+    },
+    {
+      "files": ["src/storage/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "group": ["react", "react-dom", "**/ui/*", "**/features/*"], "message": "src/storage only reads and writes what the app keeps. It may import src/domain; the screens call it, not the other way round." }] }]
+      }
+    },
+    {
+      "files": ["src/ui/**"],
+      "rules": {
+        "no-restricted-imports": ["error", { "patterns": [{ "group": ["**/features/*", "**/features/**", "**/storage/*"], "message": "src/ui holds parts every screen shares, so it cannot depend on a screen or on saved data. Take it as a prop." }] }]
+      }
+    },
+    { "files": ["src/**/*.test.ts"], "rules": { "house/no-ignored-save": "off" } },
+    { "files": ["vite.config.ts", "lint/house.js"], "rules": { "import/no-default-export": "off" } }
+  ]
+}

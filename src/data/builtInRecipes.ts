@@ -1,9 +1,20 @@
+import type { z } from 'zod'
 import { RecipeSchema, type Recipe } from '../domain/schema'
 
-type Raw = Record<string, unknown>
+/** Where each Author's photo comes from, shown in Settings. A built-in by an Author who is not here does not compile. */
+export const PHOTO_SOURCES = {
+  'Tetsu Kasuya': 'stills from HARIO’s “4:6 method” video and his own YouTube videos',
+  'James Hoffmann': 'stills from his YouTube videos',
+  'Lance Hedrick': 'stills from his YouTube videos',
+  'Nemo Pop': 'World AeroPress Championship 2025',
+}
+export type PhotoAuthor = keyof typeof PHOTO_SOURCES
+
+/** Typed, because the schema silently drops a field whose name it does not know. */
+type Raw = Omit<z.input<typeof RecipeSchema>, 'origin' | 'photo' | 'author'> & { author: PhotoAuthor }
 /** Every built-in carries a 4:5 portrait in public/photos/recipes: its author, cut out of a video or event photo, on a flat colour no other recipe uses. */
 const build = (r: Raw): Recipe =>
-  RecipeSchema.parse({ origin: 'built-in', scalable: true, photo: `photos/recipes/${String(r.id)}.jpg`, ...r })
+  RecipeSchema.parse({ origin: 'built-in', scalable: true, photo: `photos/recipes/${r.id}.jpg`, ...r })
 const pour = (id: string, startSec: number, waterG: number, instruction: string, kind: 'pour' | 'bloom' = 'pour') =>
   ({ id, kind, startSec, waterG, instruction })
 const act = (id: string, kind: 'swirl' | 'stir' | 'wait' | 'press' | 'drawdown', startSec: number, instruction: string) =>

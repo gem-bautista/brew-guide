@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BREWERS, GRIND_SCALE, STEP_KINDS, type Recipe } from '../../domain/schema'
 import { formatClock, parseClock } from '../../domain/clock'
-import { carriesWater, draftToRecipe, newStepDraft, type RecipeDraft, type StepDraft } from '../../domain/draft'
+import { carriesWater, draftToRecipe, newStepDraft, type DraftField, type RecipeDraft, type StepDraft } from '../../domain/draft'
 import { Icon, ICON } from '../../ui/Ornaments'
 import { Select } from '../../ui/Select'
 import { photoFromFile } from '../../ui/photoFromFile'
@@ -146,14 +146,14 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
     setD((prev) => ({ ...prev, steps: prev.steps.map((s) => (s.key === key ? { ...s, ...patch } : s)) }))
   const toggle = (row: string) => setOpen((now) => (now === row ? '' : row))
 
-  const errorFor = (field: string) => errors.find((e) => e.field === field)?.text
-  const mark = (field: string) => ({ id: `f-${field}`, 'aria-invalid': !!errorFor(field) || undefined })
+  const errorFor = (field: DraftField) => errors.find((e) => e.field === field)?.text
+  const mark = (field: DraftField) => ({ id: `f-${field}`, 'aria-invalid': !!errorFor(field) || undefined })
   /** Everything a text box for one field of the draft needs. */
   const text = (field: TextField) => ({
     ...mark(field), value: d[field], onChange: (e: { target: { value: string } }) => set({ [field]: e.target.value }),
   })
   const stepText = (s: StepDraft, field: 'start' | 'water' | 'instruction') => ({
-    ...mark(`${s.key}:${field}`), value: s[field], onChange: (e: { target: { value: string } }) => setStep(s.key, { [field]: e.target.value }),
+    ...(field !== 'instruction' && mark(`${s.key}:${field}`)), value: s[field], onChange: (e: { target: { value: string } }) => setStep(s.key, { [field]: e.target.value }),
   })
 
   const save = (e: React.FormEvent) => {
@@ -163,7 +163,7 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
     else setTried(true)
   }
 
-  const goTo = (field: string) => {
+  const goTo = (field: DraftField) => {
     const row = field === 'zp6' || field === 'microns' ? 'grind' : d.steps.find((s) => field.startsWith(`${s.key}:`))?.key
     // The field only exists once its row is open.
     if (row) flushSync(() => setOpen(row))
