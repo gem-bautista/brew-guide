@@ -94,7 +94,7 @@ describe('export and import', () => {
     return r.recipe
   }
   it('round-trips personal recipes and favorites', () => {
-    const text = exportJson([mine('a'), mine('b')], new Set(['a', 'kasuya-46-balanced']))
+    const text = exportJson({ personal: [mine('a'), mine('b')], edited: [] }, new Set(['a', 'kasuya-46-balanced']))
     const back = parseImport(text)
     expect(back.ok && back.recipes.map((r) => r.id)).toEqual(['a', 'b'])
     expect(back.ok && back.favorites).toEqual(['a', 'kasuya-46-balanced'])

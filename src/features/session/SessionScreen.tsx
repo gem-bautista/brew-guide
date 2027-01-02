@@ -150,6 +150,7 @@ function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResu
         <div className="min-w-0 flex-1 tab:mt-4 tab:flex-none tab:text-center land:col-start-2 land:row-start-1 land:mt-0 land:self-end land:text-left">
           <p className="text-[19px] font-bold text-accent-text tab:text-[22px]">{recipe.author} · {recipe.brewer}</p>
           <h1 className={`font-display mt-1 leading-[1.05] [text-wrap:balance] ${titleSize(recipe.name)}`}>{recipe.name}</h1>
+          {recipe.origin === 'edited' && <p className="mt-1 text-[15px] font-semibold tab:mt-2 tab:text-base">Edited by you</p>}
         </div>
 
         {/* The photo sits clear of the title: a two-line name used to run under it.
@@ -194,7 +195,7 @@ function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResu
 
           {recipe.source && (
             <p className="order-1 mt-3 text-sm text-ink-soft tab:order-none tab:text-[15px]">
-              {VERIFICATION[recipe.verification ?? 'verified']}{' '}
+              {recipe.origin === 'edited' ? 'Based on' : VERIFICATION[recipe.verification ?? 'verified']}{' '}
               {recipe.source.url ? (
                 <a className="underline underline-offset-4" href={recipe.source.url} target="_blank" rel="noreferrer">{recipe.source.label}</a>
               ) : recipe.source.label}

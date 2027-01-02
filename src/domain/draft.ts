@@ -35,7 +35,7 @@ export interface RecipeDraft {
   /** The recipe's photo as stored on the recipe, or '' for none. */
   photo: string
   /** Fields the editor does not show but must carry over unchanged. */
-  keep: Pick<Recipe, 'family' | 'copiedFromId' | 'source' | 'verification' | 'createdAt' | 'photoAlt'>
+  keep: Pick<Recipe, 'family' | 'copiedFromId' | 'source' | 'verification' | 'createdAt' | 'photoAlt'> & Partial<Pick<Recipe, 'author' | 'origin'>>
 }
 
 export const carriesWater = (kind: Kind) => (POUR_KINDS as readonly string[]).includes(kind)
@@ -73,7 +73,11 @@ export function recipeToDraft(r: Recipe): RecipeDraft {
     })),
     total: formatClock(r.totalSec),
     photo: r.photo ?? '',
-    keep: { family: r.family, copiedFromId: r.copiedFromId, source: r.source, verification: r.verification, createdAt: r.createdAt, photoAlt: r.photoAlt },
+    keep: {
+      family: r.family, copiedFromId: r.copiedFromId, source: r.source, verification: r.verification, createdAt: r.createdAt, photoAlt: r.photoAlt,
+      // Changing a built-in keeps its Author, but its numbers are no longer the verified ones.
+      ...(r.origin !== 'personal' && { author: r.author, origin: 'edited', verification: 'user-supplied' }),
+    },
   }
 }
 
@@ -86,7 +90,7 @@ export function duplicateDraft(r: Recipe): RecipeDraft {
     name: `${r.name} (copy)`,
     keep: {
       copiedFromId: r.id,
-      source: { label: `Copied from ${r.name} by ${r.author}`, url: r.source?.url },
+      source: { label: `Copied from ${r.origin === 'edited' ? 'your edit of ' : ''}${r.name} by ${r.author}`, url: r.source?.url },
       verification: 'user-supplied',
       photoAlt: d.keep.photoAlt,
     },

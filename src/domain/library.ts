@@ -18,10 +18,18 @@ export const DEFAULT_QUERY: LibraryQuery = { search: '', source: 'all', brewer: 
 const inBucket = (sec: number, b: TimeBucket) =>
   b === 'any' || (b === 'under-3' && sec < 180) || (b === '3-4' && sec >= 180 && sec <= 240) || (b === 'over-4' && sec > 240)
 
+/**
+ * Everything the Library lists: each Built-in recipe, or the user's edit of it, then the Personal recipes.
+ * shortcut: an edit whose original has left the app is not listed, though it stays saved; handle it before removing a built-in.
+ */
+export function libraryRecipes(builtIns: readonly Recipe[], edited: readonly Recipe[], personal: readonly Recipe[]): Recipe[] {
+  return [...builtIns.map((r) => edited.find((e) => e.id === r.id) ?? r), ...personal]
+}
+
 export function queryRecipes(recipes: readonly Recipe[], q: LibraryQuery, favoriteIds: ReadonlySet<string>): Recipe[] {
   const terms = q.search.toLowerCase().split(/\s+/).filter(Boolean)
   const out = recipes.filter((r) => {
-    if (q.source === 'mine' && r.origin !== 'personal') return false
+    if (q.source === 'mine' && r.origin === 'built-in') return false
     if (q.source === 'favorites' && !favoriteIds.has(r.id)) return false
     if (q.brewer !== 'any' && r.brewer !== q.brewer) return false
     if (q.author !== 'any' && r.author !== q.author) return false

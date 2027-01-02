@@ -51,6 +51,7 @@ function RecipeCard({ recipe, starred, onToggleFavorite }: {
           {recipe.doseG} g<Rule className="h-3.5" />{formatClock(recipe.totalSec)}
           {recipe.iceG !== undefined && <><Rule className="h-3.5" />over ice</>}
         </span>
+        {recipe.origin === 'edited' && <span className="mt-1 block text-[13px] font-semibold tab:text-[15px]">Edited by you</span>}
       </a>
       <button
         aria-pressed={starred}
@@ -78,7 +79,7 @@ function Empty({ query }: { query: LibraryQuery }) {
     query.source === 'favorites' && onlySource
       ? 'No favorites yet. Tap the star on a recipe to keep it here.'
       : query.source === 'mine' && onlySource
-        ? 'You have no recipes of your own yet. Use New recipe to write one down.'
+        ? 'You have no recipes of your own yet. Edit any recipe, or use New recipe to write one down.'
         : 'No recipes match. Try fewer filters or a different search.'
   return (
     <div className="animate-fade-in grid place-items-center px-6 py-16 text-center">
@@ -253,7 +254,6 @@ export function Library({ recipes, favorites, onToggleFavorite, onExport, onImpo
         onThemeChange={onThemeChange}
         onExport={onExport}
         onImport={onImport}
-        recipes={recipes}
       />
     </div>
   )

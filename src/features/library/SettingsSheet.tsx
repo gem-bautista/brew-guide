@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Recipe } from '../../domain/schema'
+import { BUILT_IN_RECIPES } from '../../data/builtInRecipes'
 import type { ThemeChoice } from '../../storage/theme'
 import { RecipePhoto } from '../../ui/RecipePhoto'
 import { Sheet } from '../../ui/Sheet'
@@ -32,7 +32,7 @@ function RowIcon({ path }: { path: string }) {
 
 const rowClass = 'flex h-14 items-center gap-3 rounded-[14px] bg-surface pl-2 pr-3.5 text-[15px] font-semibold'
 
-export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, onImport, recipes }: {
+export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, onImport }: {
   open: boolean
   onClose: () => void
   theme: ThemeChoice
@@ -40,12 +40,11 @@ export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, o
   onExport: () => void
   /** Receives the chosen file's text and returns a message to show the user. */
   onImport: (text: string) => string
-  recipes: readonly Recipe[]
 }) {
   const [backupMessage, setBackupMessage] = useState('')
-  // One credit per author, illustrated with their first built-in photo.
+  // One credit per author, illustrated with their first built-in photo. Read from the originals, so editing one never drops a credit.
   const credits = Object.keys(PHOTO_SOURCES).flatMap((author) => {
-    const recipe = recipes.find((r) => r.origin === 'built-in' && r.author === author && r.photo)
+    const recipe = BUILT_IN_RECIPES.find((r) => r.author === author && r.photo)
     return recipe ? [{ author, recipe }] : []
   })
 
