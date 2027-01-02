@@ -31,6 +31,7 @@ export function useClock() {
 const EXAMPLES = [
   { rule: 'house(no-callback-prop-in-effect-deps)', file: 'src/ui/Sheet.tsx', bad: sheet('open, onClose', 'onClose()'), good: sheet('open', 'close()', 'const close = useEffectEvent(onClose)') },
   { rule: 'house(no-ignored-save)', file: 'src/features/keep.ts', bad: app('saveFavorites(ids)'), good: app('return saveFavorites(ids)') },
+  { rule: 'house(no-ignored-save)', file: 'src/features/keep.ts', bad: 'import { savePersonalWithPhotos } from \'../storage/photos\'\nexport const keep = () => { void savePersonalWithPhotos([]) }\n', good: 'import { savePersonalWithPhotos } from \'../storage/photos\'\nexport const keep = () => savePersonalWithPhotos([])\n' },
   { rule: 'house(pure-state-updater)', file: 'src/features/clock.ts', bad: clock('setOn((was) => { setNow(Date.now()); return !was })'), good: clock('setNow(Date.now()); setOn((was) => !was); setTimeout(() => setNow(0), 5)') },
   { rule: 'house(format)', file: 'src/a.ts', bad: 'export const a = 1;\n', good: 'export const a = () => { const b = 1; return b }\n' },
   { rule: 'house(format)', file: 'src/b.ts', bad: 'export const b = "x"\n', good: 'export const b = "it\'s"\n' },

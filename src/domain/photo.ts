@@ -37,6 +37,11 @@ export function asCutOut<R extends { photo?: string; background?: Background }>(
   return id ? { ...recipe, photo: `photos/recipes/${id}.webp`, background: BUILT_IN_BACKGROUNDS[id] } : recipe
 }
 
+/** A photo the user added, carried in the recipe itself. */
+export const isAddedPhoto = (photo: string | undefined): photo is string => !!photo?.startsWith('data:')
+/** The id of an added photo that is kept in the photo storage. It reaches a screen only if that photo could not be read. */
+export const isStoredPhoto = (photo: string | undefined): photo is string => !!photo?.startsWith('stored:')
+
 /** Recipe photos are portrait 4:5, the shape every card, hero and circle crops from. */
 export const PHOTO_W = 640
 export const PHOTO_H = 800

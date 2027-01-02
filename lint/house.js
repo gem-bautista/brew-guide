@@ -44,7 +44,7 @@ export default {
           const call = expression.type === 'UnaryExpression' ? expression.argument : expression
           if (call.type !== 'CallExpression' || !/^save[A-Z]/.test(call.callee.name ?? '')) return
           const source = variable(context, call.callee)?.defs.find((d) => d.type === 'ImportBinding')?.parent?.source.value
-          if (source?.endsWith('storage/library')) context.report({ node: call, messageId: 'found', data: { name: call.callee.name } })
+          if (/storage\/(library|photos)$/.test(source ?? '')) context.report({ node: call, messageId: 'found', data: { name: call.callee.name } })
         },
       }),
     ),

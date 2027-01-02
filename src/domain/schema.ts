@@ -34,11 +34,12 @@ export const RecipeSchema = z
     brewer: z.enum(BREWERS),
     /**
      * A built-in's bundled cut-out (`photos/recipes/<id>.webp`) or a photo the
-     * user added, stored inline as a JPEG data URL. Nothing else is accepted,
+     * user added, as a JPEG data URL. In localStorage the second is replaced by
+     * its id in the photo storage (`storage/photos.ts`). Nothing else is accepted,
      * so an imported backup cannot make the app load an image from elsewhere.
      * A bundled `.jpg`, from before the cut-outs, is read as its cut-out.
      */
-    photo: z.string().regex(/^(photos\/recipes\/[a-z0-9-]+\.(webp|jpg)|data:image\/jpeg;base64,[A-Za-z0-9+/=]+)$/).optional(),
+    photo: z.string().regex(/^(photos\/recipes\/[a-z0-9-]+\.(webp|jpg)|data:image\/jpeg;base64,[A-Za-z0-9+/=]+|stored:[a-z0-9]+)$/).optional(),
     photoAlt: z.string().optional(),
     doseG: z.number().positive(),
     /** Grams of ice put in the Server before brewing, for an Iced recipe. It scales with the dose but is never poured. */

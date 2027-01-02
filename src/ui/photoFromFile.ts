@@ -1,9 +1,9 @@
 import { coverCrop, PHOTO_H, PHOTO_W } from '../domain/photo'
 
 /**
- * Turns a picked image into the small JPEG a personal recipe stores. Photos
- * live in localStorage with the recipes, which holds only a few megabytes, so
- * a phone's 4 MB original is cropped to 4:5 and shrunk to about 60 KB.
+ * Turns a picked image into the small JPEG a recipe stores. Every photo is in
+ * memory while the app is open and travels in backups, so a phone's 4 MB
+ * original is cropped to 4:5 and shrunk to about 60 KB.
  */
 export async function photoFromFile(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file)

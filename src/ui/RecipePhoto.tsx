@@ -1,10 +1,10 @@
-import { BACKGROUNDS } from '../domain/photo'
+import { BACKGROUNDS, isStoredPhoto } from '../domain/photo'
 import type { Recipe } from '../domain/schema'
 import { Mark } from './BrewerArt'
 
 /**
  * The recipe's portrait, cropped to fill whatever box the caller gives it. A cut-out stands on its background colour.
- * A recipe without one gets its Brewer drawn on a tinted tile with the orange
+ * A recipe without one, or whose photo could not be read, gets its Brewer drawn on a tinted tile with the orange
  * glow rising from the bottom, so a photo-less card still belongs to the set.
  */
 export function RecipePhoto({ recipe, className = '', markSize = 56 }: {
@@ -12,7 +12,7 @@ export function RecipePhoto({ recipe, className = '', markSize = 56 }: {
   className?: string
   markSize?: number
 }) {
-  if (recipe.photo) {
+  if (recipe.photo && !isStoredPhoto(recipe.photo)) {
     return (
       <img
         src={recipe.photo}

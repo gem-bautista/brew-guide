@@ -7,7 +7,8 @@ import { exportJson, mergeBackup, parseImport } from './domain/transfer'
 import { Editor } from './features/editor/Editor'
 import { Library } from './features/library/Library'
 import { SessionScreen } from './features/session/SessionScreen'
-import { loadEditedRecipes, loadFavorites, loadPersonalRecipes, saveEditedRecipes, saveFavorites, savePersonalRecipes } from './storage/library'
+import { loadFavorites, saveFavorites } from './storage/library'
+import { saveEditedWithPhotos, savePersonalWithPhotos, withPhotos } from './storage/photos'
 import { applyTheme, loadTheme, type ThemeChoice } from './storage/theme'
 import { loadActiveSession } from './storage/activeSession'
 import { hrefFor, navigate, useRoute, type Route } from './router'
@@ -33,14 +34,14 @@ function NotFound() {
 const actionClass = 'grid h-12 flex-1 place-items-center rounded-sm border border-ink text-base font-bold tab:h-14 tab:text-lg'
 
 /** A value kept in storage. Changing it saves it, and nothing else does; `failed` is true while its latest change could not be saved. */
-function useSaved<T>(load: () => T, save: (value: T) => boolean) {
+function useSaved<T>(load: () => T, save: (value: T) => boolean | Promise<boolean>) {
   const [value, setValue] = useState(load)
   const [failed, setFailed] = useState(false)
   /** False if the change could not be saved: it then lasts only until the page closes. */
-  const change = useCallback((next: T): boolean => {
-    const saved = save(next)
-    setFailed(!saved)
+  const change = useCallback(async (next: T): Promise<boolean> => {
     setValue(next)
+    const saved = await save(next)
+    setFailed(!saved)
     return saved
   }, [save])
   return [value, change, failed] as const
@@ -49,11 +50,11 @@ function useSaved<T>(load: () => T, save: (value: T) => boolean) {
 const withSaved = (list: Recipe[], recipe: Recipe) =>
   list.some((r) => r.id === recipe.id) ? list.map((r) => (r.id === recipe.id ? recipe : r)) : [...list, recipe]
 
-export function App() {
+export function App({ saved }: { saved: { personal: Recipe[]; edited: Recipe[] } }) {
   const { route, previous, openedFrom } = useRoute()
   const [favorites, setFavorites, favoritesFailed] = useSaved(loadFavorites, saveFavorites)
-  const [personal, setPersonal, personalFailed] = useSaved(loadPersonalRecipes, savePersonalRecipes)
-  const [edited, setEdited, editedFailed] = useSaved(loadEditedRecipes, saveEditedRecipes)
+  const [personal, setPersonal, personalFailed] = useSaved(() => saved.personal, savePersonalWithPhotos)
+  const [edited, setEdited, editedFailed] = useSaved(() => saved.edited, saveEditedWithPhotos)
   const storageError = favoritesFailed || personalFailed || editedFailed
   const [theme, setTheme] = useState(loadTheme)
   const recipes = useMemo(() => libraryRecipes(BUILT_IN_RECIPES, edited, personal), [edited, personal])
@@ -81,9 +82,10 @@ export function App() {
     setFavorites(next)
   }, [favorites, setFavorites])
 
-  const saveRecipe = useCallback((recipe: Recipe) => {
-    if (recipe.origin === 'edited') setEdited(withSaved(edited, recipe))
-    else setPersonal(withSaved(personal, recipe))
+  const saveRecipe = useCallback(async (recipe: Recipe) => {
+    // Waits, so a save that failed is already reported on the page this leads to.
+    if (recipe.origin === 'edited') await setEdited(withSaved(edited, recipe))
+    else await setPersonal(withSaved(personal, recipe))
     setLastSave({ editor: route, id: recipe.id })
     navigate(openedFrom.name === 'library' ? { name: 'library' } : { name: 'recipe', id: recipe.id })
   }, [edited, personal, route, openedFrom, setEdited, setPersonal])
@@ -104,15 +106,16 @@ export function App() {
     if (route.name !== 'library') navigate({ name: 'library' })
   }, [favorites, personal, route.name, setFavorites, setPersonal])
 
-  const exportBackup = useCallback(() => {
-    downloadText('brew-guide-backup.json', exportJson({ personal, edited }, favorites))
+  const exportBackup = useCallback(async () => {
+    // Photos that could not be read when the app opened get a second chance here.
+    downloadText('brew-guide-backup.json', exportJson({ personal: await withPhotos(personal), edited: await withPhotos(edited) }, favorites))
   }, [personal, edited, favorites])
 
-  const importBackup = useCallback((text: string): string => {
+  const importBackup = useCallback(async (text: string): Promise<string> => {
     const result = parseImport(text)
     if (!result.ok) return result.error
     const merged = mergeBackup({ personal, edited }, result, BUILT_IN_IDS)
-    const saved = [setPersonal(merged.personal), setEdited(merged.edited), setFavorites(new Set([...favorites, ...result.favorites]))]
+    const saved = await Promise.all([setPersonal(merged.personal), setEdited(merged.edited), setFavorites(new Set([...favorites, ...result.favorites]))])
     const n = result.recipes.length + result.edited.length
     const apart = merged.addedApart ? ` ${merged.addedApart} differed from your own edit, so both are kept: look for "(imported)".` : ''
     const skipped = result.skipped ? ` ${result.skipped} could not be read and were skipped.` : ''

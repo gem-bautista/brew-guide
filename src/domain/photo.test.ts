@@ -33,6 +33,7 @@ describe('recipe photos', () => {
     expect(RecipeSchema.safeParse({ ...base, photo: 'data:image/jpeg;base64,/9j/4AAQ' }).success).toBe(true)
     expect(RecipeSchema.safeParse({ ...base, photo: 'https://example.com/track.gif' }).success).toBe(false)
     expect(RecipeSchema.safeParse({ ...base, photo: 'photos/../secret.jpg' }).success).toBe(false)
+    expect(RecipeSchema.safeParse({ ...base, photo: 'stored:https://example.com/track.gif' }).success).toBe(false)
   })
 
   it('keeps a photo through the editor, and a new recipe starts without one', () => {
