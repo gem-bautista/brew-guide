@@ -19,17 +19,28 @@ export function hrefFor(r: Route): string {
   return `#/${r.name}/${encodeURIComponent(r.id)}`
 }
 
-export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parse(window.location.hash))
+export interface Visit {
+  route: Route
+  /** The screen before this one. */
+  previous: Route | undefined
+  /** The last Library or recipe page before the editor, which is where the editor goes back to. */
+  openedFrom: Route
+}
+
+const isPage = (r: Route) => r.name === 'library' || r.name === 'recipe'
+
+export function useRoute(): Visit {
+  const [visit, setVisit] = useState<Visit>(() => ({ route: parse(window.location.hash), previous: undefined, openedFrom: { name: 'library' } }))
   useEffect(() => {
     const onChange = () => {
-      setRoute(parse(window.location.hash))
+      const route = parse(window.location.hash)
+      setVisit((v) => ({ route, previous: v.route, openedFrom: isPage(v.route) ? v.route : v.openedFrom }))
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onChange)
     return () => window.removeEventListener('hashchange', onChange)
   }, [])
-  return route
+  return visit
 }
 
 export function navigate(r: Route): void {

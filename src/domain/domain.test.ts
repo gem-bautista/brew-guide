@@ -63,8 +63,8 @@ describe('scaleRecipe', () => {
     expect('iceG' in scaleRecipe(recipe, 15)).toBe(false)
   })
   it('refuses non-scalable recipes and bad doses', () => {
-    expect(() => scaleRecipe({ ...recipe, scalable: false }, 15)).toThrow()
-    expect(() => scaleRecipe(recipe, 0)).toThrow()
+    expect(() => scaleRecipe({ ...recipe, scalable: false }, 15)).toThrow('cannot be scaled')
+    expect(() => scaleRecipe(recipe, 0)).toThrow('dose must be positive')
   })
 })
 
@@ -95,8 +95,8 @@ describe('session', () => {
   })
   it('only offers resume for recent sessions', () => {
     const s = startSession(0)
-    expect(isResumable(s, 9 * 60_000)).toBe(true)
-    expect(isResumable(s, 11 * 60_000)).toBe(false)
+    expect(isResumable(s, 210, 9 * 60_000)).toBe(true)
+    expect(isResumable(s, 210, 11 * 60_000)).toBe(false)
   })
 })
 

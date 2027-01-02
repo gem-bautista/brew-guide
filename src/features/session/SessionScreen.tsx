@@ -9,6 +9,7 @@ import { BrewScene } from '../../ui/BrewScene'
 import { PosterScene } from '../../ui/PosterScene'
 import { StepList } from './StepList'
 import { RecipePhoto } from '../../ui/RecipePhoto'
+import { StorageWarning } from '../../ui/StorageWarning'
 import { Ring, Rule, Sparkle } from '../../ui/Ornaments'
 import { Star, Wordmark } from '../library/Library'
 import { useBrewSession } from './useBrewSession'
@@ -105,11 +106,12 @@ const ICON = {
   time: 'M12 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 13V9.5M10 3h4',
 }
 
-function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResume, onDiscard }: {
+function Preview({ recipe, backHref, extra, favorite, storageError, onStart, resumable, onResume, onDiscard }: {
   recipe: Recipe
   backHref?: string
   extra?: React.ReactNode
   favorite?: { on: boolean; onToggle: () => void }
+  storageError: boolean
   onStart: (r: Recipe) => void
   resumable: ReturnType<typeof useBrewSession>['resumable']
   onResume: () => void
@@ -140,6 +142,8 @@ function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResu
         )}
       </header>
 
+      {storageError && <StorageWarning />}
+
       {/* One column on a phone or an upright iPad. Sideways, the photo takes the
           left column and the title and details share the right one. */}
       <div className="flex flex-1 flex-col land:grid land:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] land:grid-rows-[auto_auto] land:content-center land:gap-x-16 land:py-4">
@@ -150,6 +154,7 @@ function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResu
         <div className="min-w-0 flex-1 tab:mt-4 tab:flex-none tab:text-center land:col-start-2 land:row-start-1 land:mt-0 land:self-end land:text-left">
           <p className="text-[19px] font-bold text-accent-text tab:text-[22px]">{recipe.author} · {recipe.brewer}</p>
           <h1 className={`font-display mt-1 leading-[1.05] [text-wrap:balance] ${titleSize(recipe.name)}`}>{recipe.name}</h1>
+          {recipe.origin === 'edited' && <p className="mt-1 text-[15px] font-semibold tab:mt-2 tab:text-base">Edited by you</p>}
         </div>
 
         {/* The photo sits clear of the title: a two-line name used to run under it.
@@ -194,7 +199,7 @@ function Preview({ recipe, backHref, extra, favorite, onStart, resumable, onResu
 
           {recipe.source && (
             <p className="order-1 mt-3 text-sm text-ink-soft tab:order-none tab:text-[15px]">
-              {VERIFICATION[recipe.verification ?? 'verified']}{' '}
+              {recipe.origin === 'edited' ? 'Based on' : VERIFICATION[recipe.verification ?? 'verified']}{' '}
               {recipe.source.url ? (
                 <a className="underline underline-offset-4" href={recipe.source.url} target="_blank" rel="noreferrer">{recipe.source.label}</a>
               ) : recipe.source.label}
@@ -315,12 +320,12 @@ function Brewing({ recipe, elapsed, countIn, paused, position, backHref, onPause
           </div>
         </section>
 
-        <section aria-label="Steps" className="steps mt-3 flex min-h-0 flex-1 flex-col tab:mt-6 land:mt-0 land:justify-center">
+        <section aria-label="Steps" className="steps mt-3 flex min-h-0 flex-1 flex-col tab:mt-6 land:mt-0 land:justify-center land:pt-6">
           <p className="shrink-0 text-[17px] font-bold text-accent-text tab:text-[22px]" aria-live="polite">{tagline}</p>
           <StepList
             recipe={recipe}
             live={{ stepIndex: index, secondsToNext: position.secondsToNext, reducedMotion }}
-            className="-mx-3 mt-1.5 min-h-0 overflow-y-auto overscroll-contain tab:-mx-4 tab:mt-3 land:flex-none land:max-h-[62svh]"
+            className="-mx-3 mt-1.5 min-h-0 overflow-y-auto overscroll-contain tab:-mx-4 tab:mt-3 land:flex-initial land:max-h-[62svh]"
           />
           <div className="controls mt-auto flex w-full shrink-0 gap-2.5 pt-4 tab:gap-3 tab:pt-6 land:mt-6 land:pt-0">
             {counting ? (
@@ -403,11 +408,13 @@ function Finished({ recipe, backHref, onAgain }: { recipe: Recipe; backHref?: st
   )
 }
 
-export function SessionScreen({ recipe, backHref, extra, favorite }: {
+export function SessionScreen({ recipe, backHref, extra, favorite, storageError }: {
   recipe: Recipe
   backHref?: string
   extra?: React.ReactNode
   favorite?: { on: boolean; onToggle: () => void }
+  /** The browser refused to save the latest change. */
+  storageError: boolean
 }) {
   const b = useBrewSession()
   // Each screen starts at the top. Otherwise starting a brew from a scrolled
@@ -419,7 +426,7 @@ export function SessionScreen({ recipe, backHref, extra, favorite }: {
 
   if (!b.recipe || !b.position) {
     return (
-      <Preview recipe={recipe} backHref={backHref} extra={extra} favorite={favorite}
+      <Preview recipe={recipe} backHref={backHref} extra={extra} favorite={favorite} storageError={storageError}
         onStart={b.start} resumable={b.resumable} onResume={b.resume} onDiscard={b.discard} />
     )
   }

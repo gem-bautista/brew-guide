@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useEffectEvent, useId, useRef } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -17,6 +17,8 @@ export function Sheet({ open, title, onClose, children, footer }: {
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const headingId = useId()
+  // Callers pass a new function on every render. The effect below moves focus, so it must not run again for that.
+  const close = useEffectEvent(onClose)
 
   useEffect(() => {
     if (!open) return
@@ -27,7 +29,7 @@ export function Sheet({ open, title, onClose, children, footer }: {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        onClose()
+        close()
         return
       }
       if (e.key !== 'Tab' || !panel.current) return
@@ -53,7 +55,7 @@ export function Sheet({ open, title, onClose, children, footer }: {
       document.body.style.overflow = previousOverflow
       opener?.focus?.()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
 
@@ -74,7 +76,7 @@ export function Sheet({ open, title, onClose, children, footer }: {
       >
         <span aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line" />
         <div className="flex items-center justify-between gap-4 px-5 pb-2 pt-3">
-          <h2 id={headingId} className="font-heading text-3xl">{title}</h2>
+          <h2 id={headingId} className="min-w-0 font-heading text-3xl [overflow-wrap:anywhere]">{title}</h2>
           <button
             onClick={onClose}
             aria-label={`Close ${title}`}

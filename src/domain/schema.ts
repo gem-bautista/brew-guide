@@ -24,7 +24,8 @@ export const RecipeSchema = z
     name: z.string().min(1),
     author: z.string().min(1),
     family: z.string().optional(),
-    origin: z.enum(['built-in', 'personal']),
+    /** 'edited' is the user's own version of a Built-in recipe: same id, shown in its place (ADR 0005). */
+    origin: z.enum(['built-in', 'personal', 'edited']),
     copiedFromId: z.string().optional(),
     source: z.object({ label: z.string().min(1), url: z.url().optional() }).optional(),
     /** How well the numbers are backed: author or official page, partial (secondary host or fragmentary), or supplied by the user. */

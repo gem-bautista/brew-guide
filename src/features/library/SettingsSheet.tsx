@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Recipe } from '../../domain/schema'
+import { BUILT_IN_RECIPES, PHOTO_SOURCES, type PhotoAuthor } from '../../data/builtInRecipes'
 import type { ThemeChoice } from '../../storage/theme'
 import { RecipePhoto } from '../../ui/RecipePhoto'
 import { Sheet } from '../../ui/Sheet'
@@ -7,14 +7,6 @@ import { Sheet } from '../../ui/Sheet'
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'system', label: 'Device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' },
 ]
-
-/** Where each author's photo comes from. Keep this in step with public/photos/recipes. */
-const PHOTO_SOURCES: Record<string, string> = {
-  'Tetsu Kasuya': 'stills from HARIO’s “4:6 method” video and his own YouTube videos',
-  'James Hoffmann': 'stills from his YouTube videos',
-  'Lance Hedrick': 'stills from his YouTube videos',
-  'Nemo Pop': 'World AeroPress Championship 2025',
-}
 
 function Label({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-2 mt-6 text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft first:mt-3">{children}</h3>
@@ -32,7 +24,7 @@ function RowIcon({ path }: { path: string }) {
 
 const rowClass = 'flex h-14 items-center gap-3 rounded-[14px] bg-surface pl-2 pr-3.5 text-[15px] font-semibold'
 
-export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, onImport, recipes }: {
+export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, onImport }: {
   open: boolean
   onClose: () => void
   theme: ThemeChoice
@@ -40,12 +32,11 @@ export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, o
   onExport: () => void
   /** Receives the chosen file's text and returns a message to show the user. */
   onImport: (text: string) => string
-  recipes: readonly Recipe[]
 }) {
   const [backupMessage, setBackupMessage] = useState('')
-  // One credit per author, illustrated with their first built-in photo.
-  const credits = Object.keys(PHOTO_SOURCES).flatMap((author) => {
-    const recipe = recipes.find((r) => r.origin === 'built-in' && r.author === author && r.photo)
+  // One credit per author, illustrated with their first built-in photo. Read from the originals, so editing one never drops a credit.
+  const credits = (Object.keys(PHOTO_SOURCES) as PhotoAuthor[]).flatMap((author) => {
+    const recipe = BUILT_IN_RECIPES.find((r) => r.author === author && r.photo)
     return recipe ? [{ author, recipe }] : []
   })
 

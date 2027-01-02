@@ -1,4 +1,5 @@
-import { POUR_KINDS, RecipeSchema, type Brewer, type Recipe, type Step } from './schema'
+import type { ZodType } from 'zod'
+import { POUR_KINDS, RecipeSchema, StepSchema, type Brewer, type Recipe, type Step } from './schema'
 import { formatClock, parseClock, uid } from './clock'
 
 type Kind = Step['kind']
@@ -35,7 +36,7 @@ export interface RecipeDraft {
   /** The recipe's photo as stored on the recipe, or '' for none. */
   photo: string
   /** Fields the editor does not show but must carry over unchanged. */
-  keep: Pick<Recipe, 'family' | 'copiedFromId' | 'source' | 'verification' | 'createdAt' | 'photoAlt'>
+  keep: Pick<Recipe, 'family' | 'copiedFromId' | 'source' | 'verification' | 'createdAt' | 'photoAlt'> & Partial<Pick<Recipe, 'author' | 'origin'>>
 }
 
 export const carriesWater = (kind: Kind) => (POUR_KINDS as readonly string[]).includes(kind)
@@ -73,7 +74,11 @@ export function recipeToDraft(r: Recipe): RecipeDraft {
     })),
     total: formatClock(r.totalSec),
     photo: r.photo ?? '',
-    keep: { family: r.family, copiedFromId: r.copiedFromId, source: r.source, verification: r.verification, createdAt: r.createdAt, photoAlt: r.photoAlt },
+    keep: {
+      family: r.family, copiedFromId: r.copiedFromId, source: r.source, verification: r.verification, createdAt: r.createdAt, photoAlt: r.photoAlt,
+      // Changing a built-in keeps its Author, but its numbers are no longer the verified ones.
+      ...(r.origin !== 'personal' && { author: r.author, origin: 'edited', verification: 'user-supplied' }),
+    },
   }
 }
 
@@ -86,42 +91,51 @@ export function duplicateDraft(r: Recipe): RecipeDraft {
     name: `${r.name} (copy)`,
     keep: {
       copiedFromId: r.id,
-      source: { label: `Copied from ${r.name} by ${r.author}`, url: r.source?.url },
+      source: { label: `Copied from ${r.origin === 'edited' ? 'your edit of ' : ''}${r.name} by ${r.author}`, url: r.source?.url },
       verification: 'user-supplied',
       photoAlt: d.keep.photoAlt,
     },
   }
 }
 
-export type DraftResult = { ok: true; recipe: Recipe } | { ok: false; errors: string[] }
+/** The box a message is about: a draft field's name, or `<step key>:start` or `:water` for one inside a step. */
+export type DraftField = keyof RecipeDraft | `${string}:start` | `${string}:water`
+export interface DraftError { field: DraftField; text: string }
+export type DraftResult = { ok: true; recipe: Recipe } | { ok: false; errors: DraftError[] }
 
-const toNum = (s: string) => (s.trim() === '' ? undefined : Number(s))
+/** NaN for anything that is not a finite number, so every range check below turns it down. */
+const toNum = (s: string) => (s.trim() === '' ? undefined : Number.isFinite(Number(s)) ? Number(s) : NaN)
+
+/** The schema decides what is allowed, so the editor can never accept a number that saving then refuses. */
+const allows = (rule: ZodType, value: unknown) => rule.safeParse(value).success
+const { doseG, iceG, tempC, grind, totalSec } = RecipeSchema.shape
 
 export function draftToRecipe(d: RecipeDraft, nowMs: number): DraftResult {
-  const errors: string[] = []
-  if (!d.name.trim()) errors.push('Give the recipe a name.')
+  const errors: DraftError[] = []
+  const fail = (field: DraftField, text: string) => errors.push({ field, text })
+  if (!d.name.trim()) fail('name', 'Give the recipe a name.')
   const dose = toNum(d.dose)
-  if (dose === undefined || !(dose > 0)) errors.push('Coffee dose must be a number above 0.')
+  if (!allows(doseG, dose)) fail('dose', 'Coffee dose must be a number above 0.')
   const ice = toNum(d.ice)
-  if (ice !== undefined && !(Number.isInteger(ice) && ice > 0)) errors.push('Ice must be a whole number of grams above 0, or empty.')
+  if (!allows(iceG, ice)) fail('ice', 'Ice must be a whole number of grams above 0, or empty.')
   const temp = toNum(d.temp)
-  if (temp === undefined || !(temp >= 60 && temp <= 100)) errors.push('Water temperature must be between 60 and 100 °C.')
+  if (!allows(tempC, temp)) fail('temp', `Water temperature must be between ${tempC.minValue} and ${tempC.maxValue} °C.`)
   const zp6 = toNum(d.zp6)
-  if (zp6 !== undefined && !(zp6 >= 0 && zp6 <= 10)) errors.push('ZP6 clicks must be between 0 and 10, such as 4.7.')
+  if (!allows(grind.shape.zp6Clicks, zp6)) fail('zp6', 'ZP6 clicks must be between 0 and 10, such as 4.7.')
   const microns = toNum(d.microns)
-  if (microns !== undefined && !(microns > 0)) errors.push('Microns must be a number above 0.')
+  if (!allows(grind.shape.microns, microns)) fail('microns', 'Microns must be a number above 0.')
   const total = parseClock(d.total)
-  if (total === undefined) errors.push('Total brew time must look like 3:30.')
-  if (d.steps.length === 0) errors.push('Add at least one step.')
+  if (!allows(totalSec, total)) fail('total', 'Total brew time must look like 3:30.')
+  if (d.steps.length === 0) fail('steps', 'Add at least one step.')
 
   const steps = d.steps.map((s, i) => {
     const label = `Step ${i + 1}`
     const startSec = parseClock(s.start)
-    if (startSec === undefined) errors.push(`${label}: start time must look like 0:45.`)
+    if (!allows(StepSchema.shape.startSec, startSec)) fail(`${s.key}:start`, `${label}: start time must look like 0:45.`)
     let waterG: number | undefined
     if (carriesWater(s.kind)) {
       waterG = toNum(s.water)
-      if (waterG === undefined || !Number.isInteger(waterG) || waterG <= 0) errors.push(`${label}: water must be a whole number of grams above 0.`)
+      if (waterG === undefined || !allows(StepSchema.shape.waterG, waterG)) fail(`${s.key}:water`, `${label}: water must be a whole number of grams above 0.`)
     }
     return { id: s.key, kind: s.kind, startSec: startSec ?? 0, waterG, instruction: s.instruction.trim() }
   })
@@ -158,7 +172,9 @@ export function draftToRecipe(d: RecipeDraft, nowMs: number): DraftResult {
   return {
     ok: false,
     errors: parsed.error.issues.map((i) =>
-      i.path[0] === 'steps' && typeof i.path[1] === 'number' ? `Step ${i.path[1] + 1} (in time order): ${i.message}.` : `${i.message}.`,
+      i.path[0] === 'steps' && typeof i.path[1] === 'number'
+        ? { field: `${steps[i.path[1]]!.id}:start`, text: `Step ${i.path[1] + 1} (in time order): ${i.message}.` }
+        : { field: i.path[0] === 'totalSec' ? 'total' : 'name', text: `${i.message}.` },
     ),
   }
 }

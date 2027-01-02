@@ -24,14 +24,15 @@ Every built-in recipe credits its Author and links to its source. Each carries a
 
 Every ZP6 click value for a built-in recipe is an estimate based on the Author's grind description, and the app labels it as one. Sources, gaps and reasoning are in [`docs/research/builtin-recipes.md`](docs/research/builtin-recipes.md).
 
-You can also write your own recipes, or copy a built-in one and change it. Doses scale proportionally; timings stay fixed.
+You can edit any built-in recipe and reset it to the original later, copy one, or write your own. Edits stay in your browser, and a backup file carries them to another device. Doses scale proportionally; timings stay fixed.
 
 ## Running it
 
 ```sh
 npm install
 npm run dev      # start the dev server
-npm test         # run the tests
+npm test         # run the unit tests
+npm run check    # lint, types, tests, build and browser tests; run before pushing
 npm run build    # type-check and build the installable app into dist/
 ```
 
