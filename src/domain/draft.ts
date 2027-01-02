@@ -1,6 +1,7 @@
 import type { ZodType } from 'zod'
 import { POUR_KINDS, RecipeSchema, StepSchema, type Brewer, type Recipe, type Step } from './schema'
 import { formatClock, parseClock, uid } from './clock'
+import type { Background } from './photo'
 
 type Kind = Step['kind']
 type Scale = Recipe['grind']['scale']
@@ -35,6 +36,8 @@ export interface RecipeDraft {
   total: string
   /** The recipe's photo as stored on the recipe, or '' for none. */
   photo: string
+  /** The colour behind a cut-out photo; undefined when the photo has none to change. */
+  background: Background | undefined
   /** Fields the editor does not show but must carry over unchanged. */
   keep: Pick<Recipe, 'family' | 'copiedFromId' | 'source' | 'verification' | 'createdAt' | 'photoAlt'> & Partial<Pick<Recipe, 'author' | 'origin'>>
 }
@@ -59,6 +62,7 @@ export function templateDraft(): RecipeDraft {
     ],
     total: '3:00',
     photo: '',
+    background: undefined,
     keep: {},
   }
 }
@@ -74,6 +78,7 @@ export function recipeToDraft(r: Recipe): RecipeDraft {
     })),
     total: formatClock(r.totalSec),
     photo: r.photo ?? '',
+    background: r.background,
     keep: {
       family: r.family, copiedFromId: r.copiedFromId, source: r.source, verification: r.verification, createdAt: r.createdAt, photoAlt: r.photoAlt,
       // Changing a built-in keeps its Author, but its numbers are no longer the verified ones.
@@ -152,6 +157,7 @@ export function draftToRecipe(d: RecipeDraft, nowMs: number): DraftResult {
     createdAt: d.keep.createdAt ?? nowMs,
     brewer: d.brewer,
     photo: d.photo || undefined,
+    background: d.background,
     doseG: dose,
     iceG: ice,
     tempC: temp,

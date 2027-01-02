@@ -31,7 +31,7 @@ export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, o
   onThemeChange: (choice: ThemeChoice) => void
   onExport: () => void
   /** Receives the chosen file's text and returns a message to show the user. */
-  onImport: (text: string) => string
+  onImport: (text: string) => Promise<string>
 }) {
   const [backupMessage, setBackupMessage] = useState('')
   // One credit per author, illustrated with their first built-in photo. Read from the originals, so editing one never drops a credit.
@@ -81,7 +81,7 @@ export function SettingsSheet({ open, onClose, theme, onThemeChange, onExport, o
             onChange={async (e) => {
               const file = e.target.files?.[0]
               e.target.value = ''
-              if (file) setBackupMessage(onImport(await file.text()))
+              if (file) setBackupMessage(await onImport(await file.text()))
             }}
           />
         </label>

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Brew Guide: manual-brewing recipes with a live step-by-step timer. Client-only installable PWA (React, TypeScript, Vite, Tailwind CSS 4, Zod). No backend, no accounts; all data is in localStorage.
+Brew Guide: manual-brewing recipes with a live step-by-step timer. Client-only installable PWA (React, TypeScript, Vite, Tailwind CSS 4, Zod). No backend, no accounts; all data is in the browser: localStorage, and IndexedDB for added photos.
 
 ## Before calling work done
 
@@ -38,7 +38,7 @@ Unit tests run in Node with no DOM, and only `src/**/*.test.ts` is picked up (no
 
 ## Architecture
 
-Dependencies point inward: `domain/` (logic), `storage/` (localStorage), `ui/` (shared components), `features/` (the screens). `App.tsx` owns the recipe lists, favourites and theme, and passes callbacks down. What it keeps goes through `useSaved`, which saves as part of the change and reports a full storage. Routing is a small hash router in `router.ts`.
+Dependencies point inward: `domain/` (logic), `storage/` (localStorage and IndexedDB), `ui/` (shared components), `features/` (the screens). `App.tsx` owns the recipe lists, favourites and theme, and passes callbacks down. What it keeps goes through `useSaved`, which saves as part of the change and reports a full storage. Routing is a small hash router in `router.ts`.
 
 **Recipe data.** `RecipeSchema` (`domain/schema.ts`) is the source of truth for types and validation; built-ins, localStorage and imported backups all pass through it. Reads skip invalid entries rather than throwing, so tightening the schema can hide recipes users already saved.
 
@@ -47,6 +47,8 @@ Dependencies point inward: `domain/` (logic), `storage/` (localStorage), `ui/` (
 - `origin` is `built-in`, `personal` or `edited`. An Edited recipe is a whole copy under the built-in's id, kept in its own list; `libraryRecipes()` shows it in the original's place, and Reset deletes the copy (ADR 0005).
 - The Editor works on a `RecipeDraft` of raw strings (`domain/draft.ts`). `draftToRecipe` validates it. Fields the form doesn't show must be carried in `keep`, or saving drops them.
 - A new recipe field usually touches `schema.ts`, `draft.ts` in both directions, and the Editor.
+
+**Added photos.** In memory and in backups a recipe carries its photo as a data URL. On disk `storage/photos.ts` swaps it for a `stored:` id and keeps the photo in IndexedDB (ADR 0007). Save recipe lists with `savePersonalWithPhotos` and `saveEditedWithPhotos`; the plain pair in `storage/library.ts` would put the photos back into localStorage.
 
 **Session.** `domain/session.ts` derives the brew position from wall-clock timestamps, so reloads and sleep cannot drift it; do not count ticks. The Count-in is a start time in the future. `useBrewSession` adds sound, vibration, wake lock and resume storage around that pure logic, and works from a snapshot of the scaled recipe.
 
@@ -61,7 +63,7 @@ Dependencies point inward: `domain/` (logic), `storage/` (localStorage), `ui/` (
 
 ## Gotchas
 
-- The built app is served from `/brew-guide/`, dev from `/`. Build asset URLs in code from `import.meta.env.BASE_URL`. Recipe photo paths stay relative (`photos/recipes/<id>.jpg`).
+- The built app is served from `/brew-guide/`, dev from `/`. Build asset URLs in code from `import.meta.env.BASE_URL`. Recipe photo paths stay relative (`photos/recipes/<id>.webp`).
 - New kinds of static asset must match `globPatterns` in `vite.config.ts`, or they are missing offline.
 - In `index.css` the dark tokens are written twice on purpose (device setting and saved choice); change both. The inline script in `index.html` mirrors `applyTheme()`.
 - Responsive layout uses the custom variants `tab`, `wide` and `land` from `index.css`, which also check height or orientation.
@@ -70,7 +72,7 @@ Dependencies point inward: `domain/` (logic), `storage/` (localStorage), `ui/` (
 
 Adding or changing one in `data/builtInRecipes.ts` also means:
 
-- a 4:5 photo on a flat colour no other recipe uses
+- a 4:5 see-through cut-out in `public/photos/recipes/<id>.webp`, and its colour in `BUILT_IN_BACKGROUNDS` (`domain/photo.ts`), which no other built-in uses. All ten colours are taken, so an eleventh recipe needs a new one in `BACKGROUNDS`
 - sources in `docs/research/builtin-recipes.md`, and the table in `README.md`
 
 The checks ask for the rest: the photo file, its credit, the water total and the ZP6 estimate label. Never invent numbers, and set `verification` honestly.

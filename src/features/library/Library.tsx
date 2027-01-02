@@ -35,7 +35,7 @@ export function Wordmark({ className = 'text-[21px]' }: { className?: string }) 
 
 /** A card's picture and words. The editor shows the same thing, filled from what is being typed. */
 export function CardBody({ recipe, dose, total, iced }: {
-  recipe: Pick<Recipe, 'name' | 'author' | 'origin' | 'brewer' | 'photo' | 'photoAlt'>
+  recipe: Pick<Recipe, 'name' | 'author' | 'origin' | 'brewer' | 'photo' | 'photoAlt' | 'background'>
   dose: string
   total: string
   iced: boolean
@@ -163,7 +163,7 @@ export function Library({ recipes, favorites, onToggleFavorite, onReset, onDelet
   returnTo: string | undefined
   onExport: () => void
   /** Receives the chosen file's text and returns a message to show the user. */
-  onImport: (text: string) => string
+  onImport: (text: string) => Promise<string>
   theme: ThemeChoice
   onThemeChange: (choice: ThemeChoice) => void
   /** A brew left running, so the Library can offer to go back to it. */

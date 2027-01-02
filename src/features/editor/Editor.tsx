@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { BREWERS, GRIND_SCALE, STEP_KINDS, type Recipe } from '../../domain/schema'
 import { formatClock, parseClock } from '../../domain/clock'
+import { BACKGROUND_NAMES, BACKGROUNDS, type Background } from '../../domain/photo'
 import { carriesWater, draftToRecipe, newStepDraft, type DraftField, type RecipeDraft, type StepDraft } from '../../domain/draft'
 import { Icon, ICON } from '../../ui/Ornaments'
 import { Select } from '../../ui/Select'
@@ -84,6 +85,23 @@ function PhotoButtons({ photo, onChange }: { photo: string; onChange: (photo: st
       </div>
       {error && <p role="alert" className="mt-2 text-sm">{error}</p>}
     </div>
+  )
+}
+
+/** The colour behind a cut-out photo, as round swatches. Each is a radio button, so the arrow keys work too. */
+function BackgroundPicker({ value, onChange }: { value: Background; onChange: (background: Background) => void }) {
+  return (
+    <fieldset className="mx-auto mt-4 max-w-[264px]">
+      <legend className="mb-1.5 text-[13px] font-semibold">Background <span aria-hidden className="font-normal capitalize text-ink-soft">{value}</span></legend>
+      <div className="grid grid-cols-5 gap-1">
+        {BACKGROUND_NAMES.map((name) => (
+          <label key={name} className="relative block aspect-square cursor-pointer rounded-full border-2 border-transparent p-1 focus-within:outline focus-within:outline-[3px] focus-within:outline-accent has-checked:border-ink">
+            <input type="radio" name="background" aria-label={name} className="sr-only" checked={name === value} onChange={() => onChange(name)} />
+            <span className="block size-full rounded-full border border-ink/15" style={{ backgroundColor: BACKGROUNDS[name] }} />
+          </label>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
@@ -194,7 +212,7 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
           <div className="mb-4 wide:hidden">{heading}</div>
           <div role="group" aria-label="Card preview" className="mx-auto w-[168px] wide:w-full">
             <CardBody
-              recipe={{ name: d.name.trim() || 'Name your recipe', author: d.keep.author ?? 'You', origin: d.keep.origin ?? 'personal', brewer: d.brewer, photo: d.photo || undefined, photoAlt: d.keep.photoAlt }}
+              recipe={{ name: d.name.trim() || 'Name your recipe', author: d.keep.author ?? 'You', origin: d.keep.origin ?? 'personal', brewer: d.brewer, photo: d.photo || undefined, photoAlt: d.keep.photoAlt, background: d.background }}
               dose={d.dose.trim() || '?'}
               total={total === undefined ? '?' : formatClock(total)}
               iced={d.ice.trim() !== ''}
@@ -203,9 +221,10 @@ export function Editor({ initial, title, tagline, cancelHref, onSave }: {
           <div className="mt-4">
             <PhotoButtons
               photo={d.photo}
-              // A new photo is the user's own, so a copied built-in's description no longer fits it.
-              onChange={(photo) => setD((prev) => ({ ...prev, photo, keep: { ...prev.keep, photoAlt: undefined } }))}
+              // A new photo is the user's own, so a built-in's description no longer fits it, and it is flat: it has no background.
+              onChange={(photo) => setD((prev) => ({ ...prev, photo, background: undefined, keep: { ...prev.keep, photoAlt: undefined } }))}
             />
+            {d.background && <BackgroundPicker value={d.background} onChange={(background) => set({ background })} />}
           </div>
         </div>
 

@@ -33,6 +33,7 @@ function expect(actual, wanted, what) {
 /* ---- helpers that run inside the page ---- */
 
 const PERSONAL = 'brew-guide:personal-recipes'
+const EDITED = 'brew-guide:edited-recipes'
 const SESSION = 'brew-guide:active-session'
 const stored = (page, key) => page.eval((k) => JSON.parse(localStorage.getItem(k)), key)
 const builtIns = (page) => page.eval(async () => (await import('/src/data/builtInRecipes.ts')).BUILT_IN_RECIPES)
@@ -46,7 +47,263 @@ const importFile = (page, backup) => page.eval((text) => {
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }, JSON.stringify({ app: 'brew-guide', version: 1, favorites: [], ...backup }))
 
+/** The first picture inside an element, once it has loaded: its file and the colour behind it. */
+const picture = (page, within) => page.eval(async (css) => {
+  const img = document.querySelector(`${css} img`)
+  img.loading = 'eager'
+  await img.decode()
+  return [img.getAttribute('src').slice(0, 60), getComputedStyle(img).backgroundColor]
+}, within)
+const pick = (page, color) => page.eval((c) => document.querySelector(`input[type=radio][aria-label=${c}]`).click(), color)
+/** A small real JPEG, different for every number. */
+const jpeg = (page, n) => page.eval((i) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 80 })
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = `rgb(${i % 256} ${i >> 8} 90)`
+  ctx.fillRect(0, 0, 64, 80)
+  return canvas.toDataURL('image/jpeg')
+}, n)
+
+/** What the photo storage holds, as [id, photo] pairs. */
+const photoStore = (page) => page.eval(() => new Promise((done, fail) => {
+  const opening = indexedDB.open('brew-guide', 1)
+  opening.onupgradeneeded = () => opening.result.createObjectStore('photos', { keyPath: 'id' })
+  opening.onerror = () => fail(opening.error)
+  opening.onsuccess = () => {
+    const all = opening.result.transaction('photos').objectStore('photos').getAll()
+    all.onsuccess = () => { opening.result.close(); done(all.result.map((p) => [p.id, p.photo])) }
+  }
+}))
+const added = (recipe, id, photo) => ({ ...recipe, id, name: `Added ${id}`, origin: 'personal', background: undefined, photo })
+const cardPhoto = (page, id) => page.eval((i) => document.querySelector(`a[href="#/recipe/${i}"] img`)?.getAttribute('src'), id)
+/** Picks a photo in the editor, as its file button would. */
+const choosePhoto = (page) => page.eval(async () => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 50 })
+  canvas.getContext('2d').fillRect(0, 0, 20, 20)
+  const data = new DataTransfer()
+  data.items.add(new File([await new Promise((ok) => canvas.toBlob(ok))], 'new.png', { type: 'image/png' }))
+  const input = document.querySelector('input[type=file][accept^=image]')
+  input.files = data.files
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+})
+/** Presses Save backup and gives back the file's text instead of downloading it. */
+const takeBackup = async (page) => {
+  await page.eval(() => {
+    URL.createObjectURL = (blob) => { void blob.text().then((t) => { window.backup = t }); return '#' }
+    HTMLAnchorElement.prototype.click = () => {}
+  })
+  await page.click('Settings')
+  await page.click('Save backup')
+  await page.until(() => window.backup)
+  return JSON.parse(await page.eval(() => window.backup))
+}
+
 /* ---- tests ---- */
+
+test('photos: ones saved inside recipes move to the photo storage, and still show', async (page) => {
+  await page.open()
+  const [recipe] = await builtIns(page)
+  const [one, two] = [await jpeg(page, 1), await jpeg(page, 2)]
+  const unreadable = { id: 'from-a-newer-version', photo: one }
+  await seed(page, {
+    [PERSONAL]: [added(recipe, 'a', one), added(recipe, 'b', one), unreadable],
+    [EDITED]: [{ ...recipe, origin: 'edited', background: undefined, photo: two }],
+  })
+  await page.open()
+  await page.until(() => !localStorage.getItem('brew-guide:edited-recipes').includes('data:'))
+  const personal = await stored(page, PERSONAL)
+  const [edited] = await stored(page, EDITED)
+  expect(personal[2], unreadable, 'a recipe this version cannot read')
+  expect([personal[0].photo === personal[1].photo, personal[0].photo.startsWith('stored:')], [true, true], 'two recipes with one photo name the same stored one')
+  expect((await photoStore(page)).sort(), [[personal[0].photo, one], [edited.photo, two]].sort(), 'stored photos')
+  for (const when of ['right after moving', 'after a reload']) {
+    expect([await cardPhoto(page, 'a'), await cardPhoto(page, 'b'), await cardPhoto(page, recipe.id)], [one, one, two], `photos on the cards ${when}`)
+    await page.open()
+  }
+})
+
+for (const [how, breakIt] of [
+  ['storing fails', () => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') } }],
+  ['the copy is damaged', () => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) { return put.call(this, { ...v, photo: 'damaged' }) } }],
+  ['the page ends before the recipes are rewritten', () => { Storage.prototype.setItem = () => { throw new DOMException('gone', 'QuotaExceededError') } }],
+  ['the photo storage is missing', () => { IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError') } }],
+]) test(`photos: when ${how}, the old ones stay and the next visit moves them`, async (page) => {
+  await page.open()
+  const [recipe] = await builtIns(page)
+  const photo = await jpeg(page, 3)
+  const before = [added(recipe, 'a', photo)]
+  await seed(page, { [PERSONAL]: before })
+  const mend = await page.beforeLoad(breakIt)
+  await page.open()
+  await sleep(500)
+  expect(await cardPhoto(page, 'a'), photo, 'the photo on its card')
+  expect((await stored(page, PERSONAL))[0].photo, photo, 'the old copy')
+  await mend()
+  await page.open()
+  await page.until(() => !localStorage.getItem('brew-guide:personal-recipes').includes('data:'))
+  await page.until(async () => (await navigator.locks.query()).held.length === 0)
+  const [{ photo: id }] = await stored(page, PERSONAL)
+  expect(await photoStore(page), [[id, photo]], 'stored photos, without leftovers from the first try')
+})
+
+test('photos: 100 of normal size are saved, and travel in a backup to another device', async (page) => {
+  await page.open()
+  const [recipe] = await builtIns(page)
+  // A real picture followed by filler, which browsers ignore: as big as a detailed photo, and quick to make.
+  const makePhotos = `async () => {
+    const bytes = atob((${(c) => { c.width = 640; c.height = 800; c.getContext('2d').fillRect(9, 9, 300, 300); return c.toDataURL('image/jpeg') }})(document.createElement('canvas')).split(',')[1])
+    return Array.from({ length: 100 }, (_, i) => 'data:image/jpeg;base64,' + btoa(bytes + String(i).padStart(66_000, '-')))
+  }`
+  await page.click('Settings')
+  await page.eval(`async (recipe) => {
+    const recipes = (await (${makePhotos})()).map((photo, i) => ({ ...recipe, background: undefined, origin: 'personal', id: 'p' + i, name: 'Photo ' + i, photo }))
+    const input = document.querySelector('input[type=file][accept*=json]'), data = new DataTransfer()
+    data.items.add(new File([JSON.stringify({ app: 'brew-guide', version: 1, recipes })], 'backup.json'))
+    input.files = data.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }`, recipe)
+  await page.until(() => document.querySelector('[role=status]'))
+  expect(await page.eval(() => document.querySelector('[role=status]').textContent), 'Imported 100 recipes.', 'import message')
+  const intact = async (when) => {
+    await page.open()
+    expect(await page.eval(`async () => {
+      const photos = await (${makePhotos})()
+      const images = photos.map((_, i) => document.querySelector('a[href="#/recipe/p' + i + '"] img'))
+      images.forEach((img) => { img.loading = 'eager' })
+      await Promise.all(images.map((img) => img.decode()))
+      return { right: images.filter((img, i) => img.getAttribute('src') === photos[i]).length, inText: localStorage.getItem('brew-guide:personal-recipes').includes('data:') }
+    }`), { right: 100, inText: false }, when)
+  }
+  await intact('photos after a reload')
+
+  const backup = await takeBackup(page)
+  expect(backup.recipes.filter((r) => r.photo.startsWith('data:image/jpeg')).length, 100, 'photos in the backup')
+  await page.eval(() => new Promise((done) => { localStorage.clear(); indexedDB.deleteDatabase('brew-guide').onsuccess = () => done() }))
+  await page.open()
+  expect(await cardPhoto(page, 'p1'), undefined, 'photos on the new device before importing')
+  await page.click('Settings')
+  await importFile(page, backup)
+  await page.until(() => document.querySelector('[role=status]'))
+  await intact('photos after importing the backup')
+})
+
+test('photos: a stored one goes once nothing uses it', async (page) => {
+  await page.open()
+  const [recipe] = await builtIns(page)
+  const photo = await jpeg(page, 5)
+  await seed(page, { [PERSONAL]: [added(recipe, 'a', photo), added(recipe, 'b', photo)] })
+  await page.open()
+  await page.until(() => !localStorage.getItem('brew-guide:personal-recipes').includes('data:'))
+  const held = async () => (await photoStore(page)).map(([, p]) => p)
+  await page.click('Manage Added a')
+  await page.click('Delete')
+  await page.until(() => JSON.parse(localStorage.getItem('brew-guide:personal-recipes')).length === 1)
+  await page.until(async () => (await navigator.locks.query()).held.length === 0)
+  expect(await held(), [photo], 'after deleting one of the two recipes that use it')
+
+  await page.open('#/edit/b')
+  await choosePhoto(page)
+  await page.until((old) => document.querySelector('[aria-label="Card preview"] img').getAttribute('src') !== old, photo)
+  await page.click('Save recipe')
+  const replaced = await cardPhoto(page, 'b')
+  await page.until(async () => (await navigator.locks.query()).held.length === 0)
+  expect([replaced !== photo, await held()], [true, [replaced]], 'after replacing the photo')
+
+  await page.click('Manage Added b')
+  await page.click('Delete')
+  await page.until(() => JSON.parse(localStorage.getItem('brew-guide:personal-recipes')).length === 0)
+  await page.until(async () => (await navigator.locks.query()).held.length === 0)
+  expect(await held(), [], 'after deleting the last recipe')
+})
+
+test('photos: one that cannot be read shows the Brewer instead, and saving does not lose it', async (page) => {
+  await page.open()
+  const [recipe] = await builtIns(page)
+  await seed(page, { [PERSONAL]: [added(recipe, 'a', 'stored:gone1')] })
+  await page.open()
+  expect(await page.eval(() => document.querySelector('a[href="#/recipe/a"] [role=img]').ariaLabel), 'V60, no photo', 'the card')
+  await page.click('Manage Added a')
+  await page.click('Edit')
+  await page.click('Save recipe')
+  await page.until(() => document.activeElement.ariaLabel === 'Manage Added a')
+  expect((await stored(page, PERSONAL))[0].photo, 'stored:gone1', 'the photo the recipe names')
+})
+
+test('photos: when nothing can be saved, the person is told and the recipe keeps its words and photo', async (page) => {
+  await page.open()
+  await page.click('Manage 4:6 Method')
+  await page.click('Duplicate')
+  await page.until(() => document.querySelector('form'))
+  await choosePhoto(page)
+  await page.until(() => document.querySelector('[aria-label="Card preview"] img')?.src.startsWith('data:'))
+  await page.eval(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') } })
+  await fillStorage(page)
+  await page.click('Save recipe')
+  await page.until(() => document.activeElement.ariaLabel === 'Manage 4:6 Method (copy)')
+  expect(await page.sees('could not be saved'), true, 'a warning in the Library')
+  await page.click('Manage 4:6 Method (copy)')
+  await page.click('Edit')
+  await page.until(() => document.querySelector('form'))
+  expect(await page.eval(() => [document.querySelector('#f-name').value, document.querySelector('[aria-label="Card preview"] img').src.slice(0, 15)]),
+    ['4:6 Method (copy)', 'data:image/jpeg'], 'the name and photo in the editor')
+})
+
+test('photos: a resumed brew still shows its photo', async (page) => {
+  await page.open()
+  const [recipe] = await builtIns(page)
+  const photo = await jpeg(page, 7)
+  await seed(page, { [PERSONAL]: [added(recipe, 'a', photo)] })
+  await page.open('#/recipe/a')
+  await page.click('Start brew')
+  await page.click('Start now')
+  await page.open('#/recipe/a')
+  await page.click('Resume brew')
+  for (let i = 0; i < 4; i++) await page.click('Next step')
+  await page.click('Finish')
+  await page.until(() => document.body.innerText.includes('Brew done'))
+  expect(await page.eval(() => document.querySelector('#root img').getAttribute('src')), photo, 'the photo on Brew done')
+})
+
+test('background: a new color shows on the card, the page and after a reload, and Reset brings the original back', async (page) => {
+  const card = 'a[href="#/recipe/kasuya-46-balanced"]'
+  const file = 'photos/recipes/kasuya-46-balanced.webp'
+  await page.open()
+  expect(await picture(page, card), [file, 'rgb(242, 107, 31)'], 'the card before any change')
+  await page.click('Manage 4:6 Method')
+  await page.click('Edit')
+  await page.until(() => document.querySelector('fieldset'))
+  expect(await page.eval(() => [...document.querySelectorAll('input[type=radio]')].map((i) => i.ariaLabel + (i.checked ? '*' : ''))),
+    ['orange*', 'red', 'brick', 'amber', 'yellow', 'cream', 'sage', 'ice', 'teal', 'night'], 'the colors offered, and the chosen one')
+  await pick(page, 'teal')
+  expect(await picture(page, '[aria-label="Card preview"]'), [file, 'rgb(92, 122, 123)'], 'the live card')
+  await page.shot('editor')
+  await page.size(375, 812)
+  expect(await page.eval(() => [...document.querySelectorAll('fieldset label')].every((l) => { const r = l.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.right <= innerWidth })), true, 'swatches fit a phone and are big enough to tap')
+  await page.eval(() => document.querySelector('fieldset').scrollIntoView({ block: 'end' }))
+  await page.shot('phone')
+  await page.click('Save recipe')
+  await page.until(() => document.body.innerText.includes('Edited by you'))
+  await page.eval(() => localStorage.setItem('brew-guide:theme', 'dark'))
+  await page.open()
+  expect(await picture(page, card), [file, 'rgb(92, 122, 123)'], 'the card after a reload, in the dark theme')
+  await page.open('#/recipe/kasuya-46-balanced')
+  expect(await picture(page, '#root'), [file, 'rgb(92, 122, 123)'], 'the recipe page')
+  await page.click('Reset')
+  await page.until(() => !document.body.innerText.includes('Edited by you'))
+  expect(await picture(page, '#root'), [file, 'rgb(242, 107, 31)'], 'the recipe page after Reset')
+  expect(await stored(page, EDITED), [], 'edits kept after Reset')
+})
+
+test('background: not offered for a flat photo saved earlier, which still shows', async (page) => {
+  await page.open()
+  const [{ background: _, ...recipe }] = await builtIns(page)
+  const photo = await jpeg(page, 1)
+  await seed(page, { [PERSONAL]: [{ ...recipe, id: 'flat', origin: 'personal', photo }] })
+  await page.open('#/edit/flat')
+  await page.until(() => document.querySelector('[aria-label="Card preview"] img'))
+  expect((await picture(page, '[aria-label="Card preview"]'))[0], photo.slice(0, 60), 'the photo in the editor')
+  expect(await page.eval(() => document.querySelectorAll('input[type=radio]').length), 0, 'colors offered')
+})
 
 test('sheet: choosing something keeps focus on it, and Escape returns focus to the opener', async (page) => {
   await page.open()
@@ -207,7 +464,10 @@ test('pages: every built-in opens, and both brewing scenes draw, without errors'
   await page.until(() => document.body.innerText.includes('Give the recipe a name.'))
 })
 
-test('production build: loads under its deployed path with its photos', async (page) => {
+test('production build: loads under its deployed path with its photos, offline too', async (page) => {
+  await page.openBuilt()
+  await page.eval(() => navigator.serviceWorker.ready.then(() => true))
+  await page.offline()
   await page.openBuilt()
   const broken = await page.eval(async () => {
     const images = [...document.querySelectorAll('li img')]
@@ -268,7 +528,7 @@ async function newPage({ send, listeners }, urls, name) {
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map((a) => a.value ?? a.description).join(' '))
     if (method === 'Log.entryAdded' && params.entry.level === 'error') errors.push(`${params.entry.text} ${params.entry.url ?? ''}`)
   })
-  await Promise.all([call('Page.enable'), call('Runtime.enable'), call('Log.enable'), call('Emulation.setFocusEmulationEnabled', { enabled: true })])
+  await Promise.all([call('Page.enable'), call('Runtime.enable'), call('Log.enable'), call('Network.enable'), call('Emulation.setFocusEmulationEnabled', { enabled: true })])
 
   const page = {
     errors,
@@ -308,6 +568,12 @@ async function newPage({ send, listeners }, urls, name) {
       for (const type of ['mousePressed', 'mouseReleased']) await call('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 })
       await sleep(100)
     },
+    /** Runs `fn` in the page before the app's own code, on every load until the function it gives back is called. */
+    async beforeLoad(fn) {
+      const { identifier } = await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${fn})()` })
+      return () => call('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+    },
+    offline: () => call('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }),
     size: (width, height) => call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
     async key(key) {
       for (const type of ['keyDown', 'keyUp']) await call('Input.dispatchKeyEvent', { type, key, code: key })

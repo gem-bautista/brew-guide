@@ -33,8 +33,8 @@ Pro recipes from named Authors (Tetsu Kasuya, James Hoffmann, Lance Hedrick, and
 - **Grind:** shown as a ZP6 Special click value. Built-in values are estimates and labelled as such; Personal recipes carry the user's own value. No micron-to-click converter.
 - **Units:** metric only (g, ml, °C).
 - **iPad-first, at the counter (confirmed 2026-10-15, replacing phone-first):** design for the iPad first, upright and sideways, then keep the phone and laptop working. The Session screen stays calm, fits without scrolling, and is readable from a distance.
-- **Works offline (confirmed):** client-only installable PWA with no backend and no accounts. Data lives in this browser's localStorage, with JSON backup export and import.
-- **Photos belong to Recipes (ADR 0003):** a Built-in recipe shows a photo of its Author; a Personal recipe can carry one uploaded photo stored inline; a recipe without a photo falls back to its Brewer's drawing.
+- **Works offline (confirmed):** client-only installable PWA with no backend and no accounts. Data lives in this browser (added photos in IndexedDB, the rest in localStorage), with JSON backup export and import.
+- **Photos belong to Recipes (ADR 0003):** a Built-in recipe shows a cut-out of its Author on a Background, one of ten colors the user can change; a Personal recipe can carry one photo the user adds, kept on the device (ADR 0007); a recipe without a photo falls back to its Brewer's drawing.
 - **Vocabulary:** use the terms in `GLOSSARY.md` (Recipe, Built-in recipe, Edited recipe, Reset, Personal recipe, Author, Brewer, Step, Pour, Grind setting, Session, Library).
 - **Hosting (2026-10-15):** GitHub Pages at https://gem-bautista.github.io/brew-guide/, deployed on every push to `main`, so the iPad gets HTTPS and can install the app.
 - **App icon (2026-10-15):** a Fellow Stagg EKG, outlined in black with an orange knob and handle, pouring from the left into a centred V60 on a white ground with the orange glow. The source is `public/icon.svg`; the PNG icons beside it are rendered from it.
