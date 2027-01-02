@@ -33,6 +33,7 @@ function expect(actual, wanted, what) {
 /* ---- helpers that run inside the page ---- */
 
 const PERSONAL = 'brew-guide:personal-recipes'
+const EDITED = 'brew-guide:edited-recipes'
 const SESSION = 'brew-guide:active-session'
 const stored = (page, key) => page.eval((k) => JSON.parse(localStorage.getItem(k)), key)
 const builtIns = (page) => page.eval(async () => (await import('/src/data/builtInRecipes.ts')).BUILT_IN_RECIPES)
@@ -46,7 +47,61 @@ const importFile = (page, backup) => page.eval((text) => {
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }, JSON.stringify({ app: 'brew-guide', version: 1, favorites: [], ...backup }))
 
+/** The first picture inside an element, once it has loaded: its file and the colour behind it. */
+const picture = (page, within) => page.eval(async (css) => {
+  const img = document.querySelector(`${css} img`)
+  img.loading = 'eager'
+  await img.decode()
+  return [img.getAttribute('src').slice(0, 60), getComputedStyle(img).backgroundColor]
+}, within)
+const pick = (page, color) => page.eval((c) => document.querySelector(`input[type=radio][aria-label=${c}]`).click(), color)
+/** A small real JPEG, different for every number. */
+const jpeg = (page, n) => page.eval((i) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 80 })
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = `rgb(${i % 256} ${i >> 8} 90)`
+  ctx.fillRect(0, 0, 64, 80)
+  return canvas.toDataURL('image/jpeg')
+}, n)
+
 /* ---- tests ---- */
+
+test('background: a new color shows on the card, the page and after a reload, and Reset brings the original back', async (page) => {
+  const card = 'a[href="#/recipe/kasuya-46-balanced"]'
+  const file = 'photos/recipes/kasuya-46-balanced.webp'
+  await page.open()
+  expect(await picture(page, card), [file, 'rgb(242, 107, 31)'], 'the card before any change')
+  await page.click('Manage 4:6 Method')
+  await page.click('Edit')
+  await page.until(() => document.querySelector('fieldset'))
+  expect(await page.eval(() => [...document.querySelectorAll('input[type=radio]')].map((i) => i.ariaLabel + (i.checked ? '*' : ''))),
+    ['orange*', 'red', 'brick', 'amber', 'yellow', 'cream', 'sage', 'ice', 'teal', 'night'], 'the colors offered, and the chosen one')
+  await pick(page, 'teal')
+  expect(await picture(page, '[aria-label="Card preview"]'), [file, 'rgb(92, 122, 123)'], 'the live card')
+  await page.shot('editor')
+  await page.click('Save recipe')
+  await page.until(() => document.body.innerText.includes('Edited by you'))
+  await page.eval(() => localStorage.setItem('brew-guide:theme', 'dark'))
+  await page.open()
+  expect(await picture(page, card), [file, 'rgb(92, 122, 123)'], 'the card after a reload, in the dark theme')
+  await page.open('#/recipe/kasuya-46-balanced')
+  expect(await picture(page, '#root'), [file, 'rgb(92, 122, 123)'], 'the recipe page')
+  await page.click('Reset')
+  await page.until(() => !document.body.innerText.includes('Edited by you'))
+  expect(await picture(page, '#root'), [file, 'rgb(242, 107, 31)'], 'the recipe page after Reset')
+  expect(await stored(page, EDITED), [], 'edits kept after Reset')
+})
+
+test('background: not offered for a flat photo saved earlier, which still shows', async (page) => {
+  await page.open()
+  const [{ background: _, ...recipe }] = await builtIns(page)
+  const photo = await jpeg(page, 1)
+  await seed(page, { [PERSONAL]: [{ ...recipe, id: 'flat', origin: 'personal', photo }] })
+  await page.open('#/edit/flat')
+  await page.until(() => document.querySelector('[aria-label="Card preview"] img'))
+  expect((await picture(page, '[aria-label="Card preview"]'))[0], photo.slice(0, 60), 'the photo in the editor')
+  expect(await page.eval(() => document.querySelectorAll('input[type=radio]').length), 0, 'colors offered')
+})
 
 test('sheet: choosing something keeps focus on it, and Escape returns focus to the opener', async (page) => {
   await page.open()
@@ -207,7 +262,10 @@ test('pages: every built-in opens, and both brewing scenes draw, without errors'
   await page.until(() => document.body.innerText.includes('Give the recipe a name.'))
 })
 
-test('production build: loads under its deployed path with its photos', async (page) => {
+test('production build: loads under its deployed path with its photos, offline too', async (page) => {
+  await page.openBuilt()
+  await page.eval(() => navigator.serviceWorker.ready.then(() => true))
+  await page.offline()
   await page.openBuilt()
   const broken = await page.eval(async () => {
     const images = [...document.querySelectorAll('li img')]
@@ -268,7 +326,7 @@ async function newPage({ send, listeners }, urls, name) {
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map((a) => a.value ?? a.description).join(' '))
     if (method === 'Log.entryAdded' && params.entry.level === 'error') errors.push(`${params.entry.text} ${params.entry.url ?? ''}`)
   })
-  await Promise.all([call('Page.enable'), call('Runtime.enable'), call('Log.enable'), call('Emulation.setFocusEmulationEnabled', { enabled: true })])
+  await Promise.all([call('Page.enable'), call('Runtime.enable'), call('Log.enable'), call('Network.enable'), call('Emulation.setFocusEmulationEnabled', { enabled: true })])
 
   const page = {
     errors,
@@ -308,6 +366,7 @@ async function newPage({ send, listeners }, urls, name) {
       for (const type of ['mousePressed', 'mouseReleased']) await call('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 })
       await sleep(100)
     },
+    offline: () => call('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }),
     size: (width, height) => call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
     async key(key) {
       for (const type of ['keyDown', 'keyUp']) await call('Input.dispatchKeyEvent', { type, key, code: key })

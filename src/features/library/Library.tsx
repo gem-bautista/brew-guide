@@ -35,7 +35,7 @@ export function Wordmark({ className = 'text-[21px]' }: { className?: string }) 
 
 /** A card's picture and words. The editor shows the same thing, filled from what is being typed. */
 export function CardBody({ recipe, dose, total, iced }: {
-  recipe: Pick<Recipe, 'name' | 'author' | 'origin' | 'brewer' | 'photo' | 'photoAlt'>
+  recipe: Pick<Recipe, 'name' | 'author' | 'origin' | 'brewer' | 'photo' | 'photoAlt' | 'background'>
   dose: string
   total: string
   iced: boolean

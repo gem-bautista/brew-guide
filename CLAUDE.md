@@ -61,7 +61,7 @@ Dependencies point inward: `domain/` (logic), `storage/` (localStorage), `ui/` (
 
 ## Gotchas
 
-- The built app is served from `/brew-guide/`, dev from `/`. Build asset URLs in code from `import.meta.env.BASE_URL`. Recipe photo paths stay relative (`photos/recipes/<id>.jpg`).
+- The built app is served from `/brew-guide/`, dev from `/`. Build asset URLs in code from `import.meta.env.BASE_URL`. Recipe photo paths stay relative (`photos/recipes/<id>.webp`).
 - New kinds of static asset must match `globPatterns` in `vite.config.ts`, or they are missing offline.
 - In `index.css` the dark tokens are written twice on purpose (device setting and saved choice); change both. The inline script in `index.html` mirrors `applyTheme()`.
 - Responsive layout uses the custom variants `tab`, `wide` and `land` from `index.css`, which also check height or orientation.
@@ -70,7 +70,7 @@ Dependencies point inward: `domain/` (logic), `storage/` (localStorage), `ui/` (
 
 Adding or changing one in `data/builtInRecipes.ts` also means:
 
-- a 4:5 photo on a flat colour no other recipe uses
+- a 4:5 see-through cut-out in `public/photos/recipes/<id>.webp`, and its colour in `BUILT_IN_BACKGROUNDS` (`domain/photo.ts`), which no other built-in uses. All ten colours are taken, so an eleventh recipe needs a new one in `BACKGROUNDS`
 - sources in `docs/research/builtin-recipes.md`, and the table in `README.md`
 
 The checks ask for the rest: the photo file, its credit, the water total and the ZP6 estimate label. Never invent numbers, and set `verification` honestly.

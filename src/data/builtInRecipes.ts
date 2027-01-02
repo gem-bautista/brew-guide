@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { BUILT_IN_BACKGROUNDS } from '../domain/photo'
 import { RecipeSchema, type Recipe } from '../domain/schema'
 
 /** Where each Author's photo comes from, shown in Settings. A built-in by an Author who is not here does not compile. */
@@ -11,10 +12,10 @@ export const PHOTO_SOURCES = {
 export type PhotoAuthor = keyof typeof PHOTO_SOURCES
 
 /** Typed, because the schema silently drops a field whose name it does not know. */
-type Raw = Omit<z.input<typeof RecipeSchema>, 'origin' | 'photo' | 'author'> & { author: PhotoAuthor }
-/** Every built-in carries a 4:5 portrait in public/photos/recipes: its author, cut out of a video or event photo, on a flat colour no other recipe uses. */
+type Raw = Omit<z.input<typeof RecipeSchema>, 'origin' | 'photo' | 'background' | 'author'> & { author: PhotoAuthor }
+/** Every built-in carries a 4:5 portrait in public/photos/recipes: its author, cut out of a video or event photo, shown on a flat colour no other built-in uses. */
 const build = (r: Raw): Recipe =>
-  RecipeSchema.parse({ origin: 'built-in', scalable: true, photo: `photos/recipes/${r.id}.jpg`, ...r })
+  RecipeSchema.parse({ origin: 'built-in', scalable: true, photo: `photos/recipes/${r.id}.webp`, background: BUILT_IN_BACKGROUNDS[r.id], ...r })
 const pour = (id: string, startSec: number, waterG: number, instruction: string, kind: 'pour' | 'bloom' = 'pour') =>
   ({ id, kind, startSec, waterG, instruction })
 const act = (id: string, kind: 'swirl' | 'stir' | 'wait' | 'press' | 'drawdown', startSec: number, instruction: string) =>

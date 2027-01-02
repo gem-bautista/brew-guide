@@ -30,9 +30,13 @@ describe('built-in recipes', () => {
     expect(cum('kasuya-10-pour')).toEqual([30, 60, 90, 120, 150, 180, 210, 240, 270, 300])
     expect(cum('hoffmann-better-1-cup-v60')).toEqual([50, 50, 100, 150, 200, 250, 250])
   })
-  it('each have their photo in public/photos/recipes', () => {
-    const files = Object.keys(import.meta.glob('/public/photos/recipes/*.jpg'))
-    for (const r of BUILT_IN_RECIPES) expect(files, `add a 4:5 photo for ${r.id}`).toContain(`/public/${r.photo}`)
+  it('each have their cut-out in public/photos/recipes, on a colour of their own', () => {
+    const files = Object.keys(import.meta.glob('/public/photos/recipes/*.webp'))
+    for (const r of BUILT_IN_RECIPES) {
+      expect(files, `add a 4:5 cut-out for ${r.id}`).toContain(`/public/${r.photo}`)
+      expect(r.background, `add ${r.id} to BUILT_IN_BACKGROUNDS`).toBeTruthy()
+    }
+    expect(new Set(BUILT_IN_RECIPES.map((r) => r.background)).size).toBe(BUILT_IN_RECIPES.length)
   })
   it('label every ZP6 value as an estimate', () => {
     for (const r of BUILT_IN_RECIPES) if (r.grind.zp6Clicks !== undefined) expect(r.grind.zp6Estimated, r.id).toBe(true)

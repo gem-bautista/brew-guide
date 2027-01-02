@@ -26,6 +26,10 @@ _Avoid_: Restore, revert, undo
 A Recipe the user created or copied from another Recipe, which the user can edit.
 _Avoid_: Custom recipe, user recipe
 
+**Background**:
+The flat color behind a cut-out photo, picked from a ready-made set. A flat photo has none.
+_Avoid_: Backdrop, card color, theme
+
 **Recipe template**:
 The pre-filled starting shape the editor opens with when the user creates a new Recipe.
 _Avoid_: Blank recipe, scaffold
