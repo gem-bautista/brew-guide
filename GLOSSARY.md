@@ -11,8 +11,16 @@ The full set of brewing parameters and ordered Steps for one way of brewing coff
 _Avoid_: Method, technique, brew guide
 
 **Built-in recipe**:
-A Recipe that ships with the app, attributed to an Author and read-only.
+A Recipe that ships with the app, attributed to an Author. The user can edit it, which makes it an Edited recipe for them alone.
 _Avoid_: Default recipe, preset
+
+**Edited recipe**:
+A Built-in recipe the user has changed. Their version takes the original's place in their Library, keeps its Author, is marked as edited, and lasts until they Reset it.
+_Avoid_: Override, modified recipe, copy (see Personal recipe)
+
+**Reset**:
+Discarding the user's changes to an Edited recipe, which brings back the newest original that ships with the app.
+_Avoid_: Restore, revert, undo
 
 **Personal recipe**:
 A Recipe the user created or copied from another Recipe, which the user can edit.
@@ -31,8 +39,8 @@ The professional a Recipe is attributed to; for a Personal recipe, the user.
 _Avoid_: Creator, brewer (see Brewer), chef
 
 **Library**:
-The single screen where all Recipes are browsed, searched, filtered and favorited.
-_Avoid_: Dashboard, home
+The single screen where all Recipes are browsed, searched, filtered, favorited and managed.
+_Avoid_: Dashboard, home, admin page
 
 ### Brewing
 
